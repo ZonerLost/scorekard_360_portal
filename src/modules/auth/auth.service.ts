@@ -1,0 +1,233 @@
+import {
+  UserModel,
+  ParentUserModel,
+  AthleteUserModel,
+} from "../users/user.model";
+import { AppError } from "../../middlewares/error.middleware";
+import {
+  hashPassword,
+  comparePassword,
+  randomNumericCode,
+  sha256,
+} from "../../shared/utils/crypto";
+import {
+  signAccessToken,
+  signRefreshToken,
+  verifyRefreshToken,
+} from "../../shared/utils/tokens";
+import type { Role } from "../../shared/constants/roles";
+import type { LoginResult, RegisterResult } from "./auth.types";
+
+function otpExpiry(minutes = 10) {
+  return new Date(Date.now() + minutes * 60 * 1000);
+}
+
+function logOtp(email: string, code: string, purpose: string) {
+  // No integrations in MVP: log it (replace later with email provider)
+  console.log(`[OTP:${purpose}] email=${email} code=${code}`);
+}
+
+export async function register(
+  role: Role,
+  email: string,
+  password: string,
+): Promise<RegisterResult> {
+  const existing = await UserModel.findOne({ email }).lean();
+  if (existing) throw new AppError("Email already in use", 409, "CONFLICT");
+
+  const passwordHash = await hashPassword(password);
+
+  // create discriminator doc
+  let userDoc: any;
+  if (role === "parent")
+    userDoc = await ParentUserModel.create({ email, passwordHash, role });
+  else if (role === "athlete")
+    userDoc = await AthleteUserModel.create({ email, passwordHash, role });
+  else userDoc = await UserModel.create({ email, passwordHash, role });
+
+  // send email OTP
+  const code = randomNumericCode(6);
+  userDoc.emailVerification.codeHash = sha256(code);
+  userDoc.emailVerification.expiresAt = otpExpiry(10);
+  userDoc.emailVerification.lastSentAt = new Date();
+  userDoc.emailVerification.resendCount = 0;
+  await userDoc.save();
+
+  logOtp(email, code, "verify_email");
+
+  return { userId: String(userDoc._id), role, email, emailOtpSent: true };
+}
+
+export async function verifyEmail(email: string, code: string) {
+  const user = await UserModel.findOne({ email });
+  if (!user) throw new AppError("User not found", 404, "NOT_FOUND");
+
+  if (user.isEmailVerified) return { verified: true };
+
+  const ev: any = (user as any).emailVerification;
+  if (!ev?.codeHash || !ev?.expiresAt)
+    throw new AppError("No verification code requested", 400, "BAD_REQUEST");
+  if (new Date(ev.expiresAt).getTime() < Date.now())
+    throw new AppError("Verification code expired", 400, "TOKEN_EXPIRED");
+
+  const ok = sha256(code) === ev.codeHash;
+  if (!ok) {
+    (user as any).emailVerification.attempts = (ev.attempts || 0) + 1;
+    await user.save();
+    throw new AppError("Invalid verification code", 400, "INVALID_CODE");
+  }
+
+  user.isEmailVerified = true;
+  (user as any).emailVerification = {
+    codeHash: null,
+    expiresAt: null,
+    attempts: 0,
+    lastSentAt: null,
+    resendCount: 0,
+  };
+  await user.save();
+
+  return { verified: true };
+}
+
+export async function resendEmailCode(email: string) {
+  const user = await UserModel.findOne({ email });
+  if (!user) throw new AppError("User not found", 404, "NOT_FOUND");
+
+  if (user.isEmailVerified) return { sent: false, reason: "already_verified" };
+
+  const code = randomNumericCode(6);
+  (user as any).emailVerification.codeHash = sha256(code);
+  (user as any).emailVerification.expiresAt = otpExpiry(10);
+  (user as any).emailVerification.lastSentAt = new Date();
+  (user as any).emailVerification.resendCount =
+    ((user as any).emailVerification.resendCount || 0) + 1;
+  await user.save();
+
+  logOtp(email, code, "verify_email_resend");
+  return { sent: true };
+}
+
+export async function login(
+  email: string,
+  password: string,
+): Promise<LoginResult> {
+  const user = await UserModel.findOne({ email });
+  if (!user)
+    throw new AppError("Invalid email or password", 401, "UNAUTHORIZED");
+  if (!user.isActive)
+    throw new AppError("Account is disabled", 403, "FORBIDDEN");
+  if (user.suspendedAt)
+    throw new AppError("Account is suspended", 403, "FORBIDDEN");
+
+  const ok = user.passwordHash
+    ? await comparePassword(password, user.passwordHash)
+    : false;
+  if (!ok) throw new AppError("Invalid email or password", 401, "UNAUTHORIZED");
+
+  const payload = {
+    sub: String(user._id),
+    email: user.email,
+    role: user.role as Role,
+  };
+
+  const accessToken = signAccessToken(payload);
+  const refreshToken = signRefreshToken(payload);
+
+  user.refreshTokenHash = sha256(refreshToken);
+  await user.save();
+
+  return {
+    user: {
+      id: String(user._id),
+      email: user.email,
+      role: user.role as Role,
+      isEmailVerified: user.isEmailVerified,
+    },
+    tokens: { accessToken, refreshToken },
+  };
+}
+
+export async function refresh(refreshToken: string) {
+  const payload = verifyRefreshToken(refreshToken);
+
+  const user = await UserModel.findById(payload.sub);
+  if (!user) throw new AppError("Unauthorized", 401, "UNAUTHORIZED");
+
+  if (
+    !user.refreshTokenHash ||
+    user.refreshTokenHash !== sha256(refreshToken)
+  ) {
+    throw new AppError("Refresh token invalid", 401, "UNAUTHORIZED");
+  }
+
+  const nextPayload = {
+    sub: String(user._id),
+    email: user.email,
+    role: user.role as Role,
+  };
+  const accessToken = signAccessToken(nextPayload);
+  const nextRefreshToken = signRefreshToken(nextPayload);
+
+  user.refreshTokenHash = sha256(nextRefreshToken);
+  await user.save();
+
+  return { accessToken, refreshToken: nextRefreshToken };
+}
+
+export async function logout(userId: string) {
+  await UserModel.findByIdAndUpdate(userId, { refreshTokenHash: null });
+  return { loggedOut: true };
+}
+
+export async function forgotPassword(email: string) {
+  const user = await UserModel.findOne({ email });
+  // Do not reveal existence
+  if (!user) return { sent: true };
+
+  const code = randomNumericCode(6);
+  (user as any).passwordReset.codeHash = sha256(code);
+  (user as any).passwordReset.expiresAt = otpExpiry(10);
+  (user as any).passwordReset.lastSentAt = new Date();
+  (user as any).passwordReset.resendCount =
+    ((user as any).passwordReset.resendCount || 0) + 1;
+  await user.save();
+
+  logOtp(email, code, "forgot_password");
+  return { sent: true };
+}
+
+export async function resetPassword(
+  email: string,
+  code: string,
+  newPassword: string,
+) {
+  const user = await UserModel.findOne({ email });
+  if (!user) throw new AppError("Invalid code or email", 400, "INVALID_CODE");
+
+  const pr: any = (user as any).passwordReset;
+  if (!pr?.codeHash || !pr?.expiresAt)
+    throw new AppError("No reset requested", 400, "BAD_REQUEST");
+  if (new Date(pr.expiresAt).getTime() < Date.now())
+    throw new AppError("Reset code expired", 400, "TOKEN_EXPIRED");
+
+  const ok = sha256(code) === pr.codeHash;
+  if (!ok) {
+    (user as any).passwordReset.attempts = (pr.attempts || 0) + 1;
+    await user.save();
+    throw new AppError("Invalid reset code", 400, "INVALID_CODE");
+  }
+
+  user.passwordHash = await hashPassword(newPassword);
+  (user as any).passwordReset = {
+    codeHash: null,
+    expiresAt: null,
+    attempts: 0,
+    lastSentAt: null,
+    resendCount: 0,
+  };
+  user.refreshTokenHash = null; // logout all sessions
+  await user.save();
+
+  return { changed: true };
+}
