@@ -1,11 +1,11 @@
 import type { Request, Response } from "express";
 import { sendSuccess } from "../../shared/utils/apiResponse";
+import { getAuthenticatedUser } from "../../middlewares/auth.middleware";
 import * as service from "./uploads.service";
 
 export async function presignUpload(req: Request, res: Response) {
-  // requires auth
-  const userId = req.user!.id;
-  const data = await service.createPresignedUpload(userId, req.body);
+  const user = getAuthenticatedUser(req);
+  const data = await service.createPresignedUpload(user.id, req.body);
   return sendSuccess(res, data, "Presigned upload URL created");
 }
 

@@ -1,8 +1,9 @@
-﻿import express from "express";
+import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 
+import { logger } from "./config/logger";
 import { corsOptions } from "./config/cors";
 import { apiRateLimiter } from "./middlewares/rateLimit.middleware";
 import routes from "./routes";
@@ -13,17 +14,46 @@ export function createApp() {
 
   app.use(helmet());
   app.use(cors(corsOptions));
+  app.options(/.*/, cors(corsOptions));
   app.use(cookieParser());
   app.use(express.json({ limit: "2mb" }));
 
-  app.use(apiRateLimiter);
+  app.use((req, res, next) => {
+    const startedAt = process.hrtime.bigint();
 
-  app.use("/api/v1", routes);
+    res.on("finish", () => {
+      const durationNs = process.hrtime.bigint() - startedAt;
+      const durationMs = Number(durationNs) / 1_000_000;
 
-  // 404
-  app.use((_req, res) => res.status(404).json({ status: "error", message: "Route not found" }));
+      logger.info({
+        method: req.method,
+        url: req.originalUrl || req.url,
+        statusCode: res.statusCode,
+        durationMs: Number(durationMs.toFixed(2)),
+      });
+    });
 
-  // error handler
+    next();
+  });
+
+  // Fast root checks
+  app.get("/", (_req, res) => {
+    return res.status(200).send("OK");
+  });
+
+  app.get("/health", (_req, res) => {
+    return res.status(200).json({
+      ok: true,
+      ts: new Date().toISOString(),
+    });
+  });
+
+  app.use("/api/v1", apiRateLimiter, routes);
+
+  app.use((_req, res) =>
+    res.status(404).json({ status: "error", message: "Route not found" }),
+  );
+
   app.use(errorMiddleware);
 
   return app;

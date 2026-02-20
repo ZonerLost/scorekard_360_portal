@@ -1,16 +1,26 @@
 import { env } from "../../config/env";
 import { AppError } from "../../middlewares/error.middleware";
+import { ROLES } from "../../shared/constants/roles";
+import type { Role } from "../../shared/constants/roles";
+import { hashPassword } from "../../shared/utils/crypto";
 import {
   AdminUserModel,
-  ParentUserModel,
   AthleteUserModel,
+  ParentUserModel,
   UserModel,
 } from "../users/user.model";
-import { hashPassword } from "../../shared/utils/crypto";
+import * as reviewsService from "../reviews/reviews.service";
+import type { ModerationQueueQuery } from "./admin.types";
+
+const roleSet = new Set<string>(ROLES);
+
+function isRole(value: unknown): value is Role {
+  return typeof value === "string" && roleSet.has(value);
+}
 
 export async function bootstrapAdmin(
   secret: string,
-  email: string,
+  email: string, 
   password: string,
 ) {
   if (secret !== env.ADMIN_BOOTSTRAP_SECRET)
@@ -44,7 +54,7 @@ export async function suspendUser(id: string, reason?: string) {
   await UserModel.findByIdAndUpdate(id, {
     suspendedAt: new Date(),
     suspensionReason: reason || "Suspended by admin",
-  });
+  }, { new: true });
   return { suspended: true };
 }
 
@@ -52,8 +62,27 @@ export async function unsuspendUser(id: string) {
   await UserModel.findByIdAndUpdate(id, {
     suspendedAt: null,
     suspensionReason: null,
-  });
+  }, { new: true });
   return { suspended: false };
+}
+
+export async function changeUserRole(id: string, role: unknown) {
+  if (!isRole(role)) {
+    throw new AppError("Invalid role", 422, "VALIDATION_ERROR");
+  }
+
+  const user = await UserModel.findByIdAndUpdate(
+    id,
+    { role },
+    { new: true },
+  ).lean();
+
+  if (!user) throw new AppError("User not found", 404, "NOT_FOUND");
+
+  return {
+    id: String(user._id),
+    role: user.role,
+  };
 }
 
 export async function verifyParent(
@@ -61,14 +90,21 @@ export async function verifyParent(
   status: "approved" | "rejected",
   notes?: string,
 ) {
-  const u: any = await ParentUserModel.findById(id);
-  if (!u) throw new AppError("Parent not found", 404, "NOT_FOUND");
+  const user = await ParentUserModel.findByIdAndUpdate(
+    id,
+    {
+      $set: {
+        "parent.verification.status": status,
+        "parent.verification.reviewedAt": new Date(),
+        "parent.verification.notes": notes ?? null,
+      },
+    },
+    { new: true },
+  )
+    .select("_id")
+    .lean();
 
-  u.parent.verification.status = status;
-  u.parent.verification.reviewedAt = new Date();
-  u.parent.verification.notes = notes ?? null;
-
-  await u.save();
+  if (!user) throw new AppError("Parent not found", 404, "NOT_FOUND");
   return { status };
 }
 
@@ -77,13 +113,63 @@ export async function verifyAthlete(
   status: "approved" | "rejected",
   notes?: string,
 ) {
-  const u: any = await AthleteUserModel.findById(id);
-  if (!u) throw new AppError("Athlete not found", 404, "NOT_FOUND");
+  const user = await AthleteUserModel.findByIdAndUpdate(
+    id,
+    {
+      $set: {
+        "athlete.verification.status": status,
+        "athlete.verification.reviewedAt": new Date(),
+        "athlete.verification.notes": notes ?? null,
+      },
+    },
+    { new: true },
+  )
+    .select("_id")
+    .lean();
 
-  u.athlete.verification.status = status;
-  u.athlete.verification.reviewedAt = new Date();
-  u.athlete.verification.notes = notes ?? null;
-
-  await u.save();
+  if (!user) throw new AppError("Athlete not found", 404, "NOT_FOUND");
   return { status };
+}
+
+export async function listReviewModerationQueue(query: ModerationQueueQuery) {
+  return reviewsService.listModerationQueue(query);
+}
+
+export async function approveReview(
+  adminUserId: string,
+  reviewId: string,
+  reason?: string,
+) {
+  return reviewsService.setReviewModerationState(
+    adminUserId,
+    reviewId,
+    "approved",
+    reason,
+  );
+}
+
+export async function rejectReview(
+  adminUserId: string,
+  reviewId: string,
+  reason?: string,
+) {
+  return reviewsService.setReviewModerationState(
+    adminUserId,
+    reviewId,
+    "rejected",
+    reason,
+  );
+}
+
+export async function flagReview(
+  adminUserId: string,
+  reviewId: string,
+  reason?: string,
+) {
+  return reviewsService.setReviewModerationState(
+    adminUserId,
+    reviewId,
+    "flagged",
+    reason,
+  );
 }

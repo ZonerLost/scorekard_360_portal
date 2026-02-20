@@ -1,4 +1,4 @@
-﻿import dotenv from "dotenv";
+import dotenv from "dotenv";
 import { z } from "zod";
 
 dotenv.config();
@@ -21,6 +21,11 @@ const envSchema = z.object({
   AWS_REGION: z.string().min(1),
   AWS_S3_BUCKET: z.string().min(1),
   AWS_S3_PUBLIC_BASE_URL: z.string().optional().default(""),
+
+  ADMIN_BOOTSTRAP_SECRET: z
+    .string()
+    .min(1)
+    .default("change_me_admin_seed_secret"),
 
   RATE_LIMIT_WINDOW_MS: z.coerce.number().default(15 * 60 * 1000),
   RATE_LIMIT_MAX: z.coerce.number().default(120),

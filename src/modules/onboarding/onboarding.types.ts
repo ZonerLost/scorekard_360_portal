@@ -1,31 +1,49 @@
-export type ParentAboutPayload = {
+export type PrivacyVisibility = "public" | "private" | "invite_only";
+
+export interface AboutDTO {
   fullName: string;
   gender?: string;
   cityLocation?: string;
   photoUrl?: string;
-};
+}
 
-export type AthleteAboutPayload = {
-  fullName: string;
-  gender?: string;
-  cityLocation?: string;
-  photoUrl?: string;
-};
+export type ParentAboutDTO = AboutDTO;
+export type AthleteAboutDTO = AboutDTO;
 
-export type AthleteDobPayload = {
-  dob: string; // ISO
-};
+export interface ParentInterestsDTO {
+  interests: string[];
+}
 
-export type AthleteSportPayload = {
+export interface RequestLinkAthleteDTO {
+  athleteId: string;
+}
+
+export interface AcceptParentDTO {
+  parentId: string;
+}
+
+export interface AthleteDobDTO {
+  dob: string;
+}
+
+export interface AthleteSportDTO {
   sport: string;
   position?: string;
-};
+}
 
-export type AthletePrivacyPayload = {
-  location?: "public" | "private" | "invite_only";
-  positions?: "public" | "private" | "invite_only";
-  achievements?: "public" | "private" | "invite_only";
-  badges?: "public" | "private" | "invite_only";
-  following?: "public" | "private" | "invite_only";
-  reviews?: "public" | "private" | "invite_only";
-};
+export interface InviteAthleteDTO {
+  email: string;
+}
+
+export interface DocumentDTO {
+  documentUrl: string;
+}
+
+export interface AthletePrivacyDTO {
+  location?: PrivacyVisibility;
+  positions?: PrivacyVisibility;
+  achievements?: PrivacyVisibility;
+  badges?: PrivacyVisibility;
+  following?: PrivacyVisibility;
+  reviews?: PrivacyVisibility;
+}

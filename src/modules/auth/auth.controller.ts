@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { getAuthenticatedUser } from "../../middlewares/auth.middleware";
 import { sendSuccess } from "../../shared/utils/apiResponse";
 import * as service from "./auth.service";
 
@@ -33,8 +34,8 @@ export async function refresh(req: Request, res: Response) {
 }
 
 export async function logout(req: Request, res: Response) {
-  const userId = req.user!.id;
-  const data = await service.logout(userId);
+  const user = getAuthenticatedUser(req);
+  const data = await service.logout(user.id);
   return sendSuccess(res, data, "Logged out");
 }
 

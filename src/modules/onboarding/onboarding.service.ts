@@ -1,4 +1,4 @@
-﻿import mongoose from "mongoose";
+import mongoose from "mongoose";
 import { env } from "../../config/env";
 import { logger } from "../../config/logger";
 import { AppError } from "../../middlewares/error.middleware";
@@ -14,31 +14,46 @@ import {
   UserModel,
 } from "../users/user.model";
 import type {
-  AthleteAboutPayload,
-  AthletePrivacyPayload,
-  ParentAboutPayload,
+  AboutDTO,
+  AcceptParentDTO,
+  AthleteAboutDTO,
+  AthleteDobDTO,
+  AthletePrivacyDTO,
+  AthleteSportDTO,
+  DocumentDTO,
+  InviteAthleteDTO,
+  ParentAboutDTO,
+  ParentInterestsDTO,
+  RequestLinkAthleteDTO,
 } from "./onboarding.types";
 import { parseDobAndValidate13Plus } from "./onboarding.utils";
 
 type LinkRequestStatus = "requested" | "accepted" | "rejected" | "removed";
 
-type ParentProfile = {
+type OnboardingProgress = {
+  step?: number;
+  completed?: boolean;
+};
+
+type VerificationState = {
+  status?: string;
+  documentUrl?: string | null;
+  submittedAt?: Date | null;
+  reviewedAt?: Date | null;
+  notes?: string | null;
+};
+
+type AboutProfile = {
   fullName?: string | null;
   gender?: string | null;
   cityLocation?: string | null;
   photoUrl?: string | null;
+  onboarding?: OnboardingProgress;
+};
+
+type ParentProfile = AboutProfile & {
   interests?: string[];
-  onboarding?: {
-    step?: number;
-    completed?: boolean;
-  };
-  verification?: {
-    status?: string;
-    documentUrl?: string | null;
-    submittedAt?: Date | null;
-    reviewedAt?: Date | null;
-    notes?: string | null;
-  };
+  verification?: VerificationState;
   linkedAthletes?: Array<mongoose.Types.ObjectId | string>;
   athleteRequests?: Array<{
     athleteId: mongoose.Types.ObjectId | string;
@@ -47,26 +62,12 @@ type ParentProfile = {
   }>;
 };
 
-type AthleteProfile = {
-  fullName?: string | null;
-  gender?: string | null;
-  cityLocation?: string | null;
-  photoUrl?: string | null;
+type AthleteProfile = AboutProfile & {
   dob?: Date | null;
   sport?: string | null;
   position?: string | null;
-  privacy?: AthletePrivacyPayload;
-  onboarding?: {
-    step?: number;
-    completed?: boolean;
-  };
-  verification?: {
-    status?: string;
-    documentUrl?: string | null;
-    submittedAt?: Date | null;
-    reviewedAt?: Date | null;
-    notes?: string | null;
-  };
+  privacy?: AthletePrivacyDTO;
+  verification?: VerificationState;
   linkedParent?: mongoose.Types.ObjectId | string | null;
   parentRequests?: Array<{
     parentId: mongoose.Types.ObjectId | string;
@@ -115,6 +116,24 @@ type AthleteLeanDoc = {
 
 function nextOnboardingStep(currentStep: number | undefined, step: number) {
   return Math.max(currentStep ?? 0, step);
+}
+
+function markOnboardingStep(
+  profile: { onboarding?: OnboardingProgress },
+  step: number,
+  completed = false,
+) {
+  profile.onboarding = profile.onboarding || {};
+  profile.onboarding.step = nextOnboardingStep(profile.onboarding.step, step);
+
+  if (completed) {
+    profile.onboarding.completed = true;
+  }
+
+  return {
+    step: profile.onboarding.step || step,
+    completed: !!profile.onboarding.completed,
+  };
 }
 
 function requireS3Key(value: string, fieldName: string) {
@@ -192,335 +211,394 @@ async function resolveMediaField(key: string | null | undefined) {
   return { key: normalized, url };
 }
 
-export async function parentAbout(userId: string, payload: ParentAboutPayload) {
-  const u = await getParentById(userId);
-
-  if (payload.photoUrl !== undefined) {
+async function applyAboutUpdate(params: {
+  userId: string;
+  payload: AboutDTO;
+  profile: AboutProfile;
+  doc: { displayName?: string | null; avatarUrl?: string | null };
+  step: number;
+}) {
+  if (params.payload.photoUrl !== undefined) {
     const nextPhotoKey = requireOwnedS3Key(
-      payload.photoUrl,
+      params.payload.photoUrl,
       "photoUrl",
-      userId,
+      params.userId,
       "avatars",
     );
+
     await cleanupOldOwnedKey({
-      oldKey: u.parent.photoUrl,
+      oldKey: params.profile.photoUrl,
       newKey: nextPhotoKey,
-      userId,
+      userId: params.userId,
       folder: "avatars",
     });
-    u.parent.photoUrl = nextPhotoKey;
+
+    params.profile.photoUrl = nextPhotoKey;
   }
 
-  u.parent.fullName = payload.fullName ?? u.parent.fullName;
-  u.parent.gender = payload.gender ?? u.parent.gender;
-  u.parent.cityLocation = payload.cityLocation ?? u.parent.cityLocation;
+  params.profile.fullName = params.payload.fullName ?? params.profile.fullName;
+  params.profile.gender = params.payload.gender ?? params.profile.gender;
+  params.profile.cityLocation =
+    params.payload.cityLocation ?? params.profile.cityLocation;
 
-  u.displayName = u.parent.fullName || u.displayName;
-  u.avatarUrl = u.parent.photoUrl || u.avatarUrl;
+  params.doc.displayName = params.profile.fullName || params.doc.displayName;
+  params.doc.avatarUrl = params.profile.photoUrl || params.doc.avatarUrl;
 
-  u.parent.onboarding = u.parent.onboarding || {};
-  u.parent.onboarding.step = nextOnboardingStep(u.parent.onboarding.step, 1);
+  const onboarding = markOnboardingStep(params.profile, params.step);
 
-  await u.save();
-  return u;
+  return {
+    fullName: params.profile.fullName ?? null,
+    gender: params.profile.gender ?? null,
+    cityLocation: params.profile.cityLocation ?? null,
+    photoUrl: params.profile.photoUrl ?? null,
+    onboarding,
+  };
 }
 
-export async function parentInterests(userId: string, interests: string[]) {
-  const u = await getParentById(userId);
-
-  u.parent.interests = Array.from(
-    new Set(interests.map((x) => String(x).trim()).filter(Boolean)),
+async function applyDocumentSubmission(params: {
+  userId: string;
+  documentUrl: string;
+  profile: {
+    verification?: VerificationState;
+    onboarding?: OnboardingProgress;
+  };
+  step: number;
+}) {
+  const nextDocumentKey = requireOwnedS3Key(
+    params.documentUrl,
+    "documentUrl",
+    params.userId,
+    "documents",
   );
 
-  u.parent.onboarding = u.parent.onboarding || {};
-  u.parent.onboarding.step = nextOnboardingStep(u.parent.onboarding.step, 2);
+  await cleanupOldOwnedKey({
+    oldKey: params.profile.verification?.documentUrl,
+    newKey: nextDocumentKey,
+    userId: params.userId,
+    folder: "documents",
+  });
 
-  await u.save();
-  return u;
+  params.profile.verification = params.profile.verification || {};
+  params.profile.verification.documentUrl = nextDocumentKey;
+  params.profile.verification.status = "pending";
+  params.profile.verification.submittedAt = new Date();
+
+  const onboarding = markOnboardingStep(params.profile, params.step, true);
+
+  return {
+    submitted: true,
+    status: params.profile.verification.status,
+    documentUrl: params.profile.verification.documentUrl,
+    onboarding,
+  };
 }
 
-export async function parentRequestLinkAthlete(
+export async function updateParentAbout(userId: string, dto: ParentAboutDTO) {
+  const parent = await getParentById(userId);
+
+  const parentAbout = await applyAboutUpdate({
+    userId,
+    payload: dto,
+    profile: parent.parent,
+    doc: parent,
+    step: 1,
+  });
+
+  await parent.save();
+
+  return {
+    updated: true,
+    parent: parentAbout,
+  };
+}
+
+export async function updateParentInterests(
   userId: string,
-  athleteId: string,
+  dto: ParentInterestsDTO,
 ) {
   const parent = await getParentById(userId);
-  const athlete = await getAthleteById(athleteId);
+
+  parent.parent.interests = Array.from(
+    new Set(
+      (dto.interests || [])
+        .map((value) => String(value).trim())
+        .filter(Boolean),
+    ),
+  );
+
+  const onboarding = markOnboardingStep(parent.parent, 2);
+
+  await parent.save();
+
+  return {
+    updated: true,
+    interests: parent.parent.interests,
+    onboarding,
+  };
+}
+
+export async function requestLinkAthlete(
+  userId: string,
+  dto: RequestLinkAthleteDTO,
+) {
+  const parent = await getParentById(userId);
+  const athlete = await getAthleteById(dto.athleteId);
 
   parent.parent.athleteRequests = parent.parent.athleteRequests || [];
   athlete.athlete.parentRequests = athlete.athlete.parentRequests || [];
 
   const already = parent.parent.athleteRequests.some(
-    (r) =>
-      String(r.athleteId) === String(athleteId) && r.status === "requested",
+    (request) =>
+      String(request.athleteId) === String(dto.athleteId) &&
+      request.status === "requested",
   );
+
   if (!already) {
-    parent.parent.athleteRequests.push({ athleteId, status: "requested" });
+    parent.parent.athleteRequests.push({
+      athleteId: dto.athleteId,
+      status: "requested",
+    });
   }
 
-  const alreadyAth = athlete.athlete.parentRequests.some(
-    (r) =>
-      String(r.parentId) === String(parent._id) && r.status === "requested",
+  const alreadyAthleteSide = athlete.athlete.parentRequests.some(
+    (request) =>
+      String(request.parentId) === String(parent._id) &&
+      request.status === "requested",
   );
-  if (!alreadyAth) {
+
+  if (!alreadyAthleteSide) {
     athlete.athlete.parentRequests.push({
       parentId: parent._id,
       status: "requested",
     });
   }
 
-  parent.parent.onboarding = parent.parent.onboarding || {};
-  parent.parent.onboarding.step = nextOnboardingStep(
-    parent.parent.onboarding.step,
-    3,
-  );
+  const onboarding = markOnboardingStep(parent.parent, 3);
 
   await parent.save();
   await athlete.save();
 
-  return { requested: true };
+  return {
+    requested: true,
+    athleteId: dto.athleteId,
+    onboarding,
+  };
 }
 
-export async function athleteAcceptParentRequest(
+export async function acceptParentRequest(
   athleteId: string,
-  parentId: string,
+  dto: AcceptParentDTO,
 ) {
   const athlete = await getAthleteById(athleteId);
-  const parent = await getParentById(parentId);
+  const parent = await getParentById(dto.parentId);
 
-  const reqA = athlete.athlete.parentRequests?.find(
-    (r) => String(r.parentId) === String(parentId),
+  const athleteRequest = athlete.athlete.parentRequests?.find(
+    (request) => String(request.parentId) === String(dto.parentId),
   );
-  if (!reqA) throw new AppError("Request not found", 404, "NOT_FOUND");
-  reqA.status = "accepted";
+  if (!athleteRequest) {
+    throw new AppError("Request not found", 404, "NOT_FOUND");
+  }
 
-  const reqP = parent.parent.athleteRequests?.find(
-    (r) => String(r.athleteId) === String(athleteId),
+  athleteRequest.status = "accepted";
+
+  const parentRequest = parent.parent.athleteRequests?.find(
+    (request) => String(request.athleteId) === String(athleteId),
   );
-  if (reqP) reqP.status = "accepted";
+
+  if (parentRequest) {
+    parentRequest.status = "accepted";
+  }
 
   athlete.athlete.linkedParent = parent._id;
 
   parent.parent.linkedAthletes = parent.parent.linkedAthletes || [];
-  if (
-    !parent.parent.linkedAthletes.some(
-      (id) => String(id) === String(athlete._id),
-    )
-  ) {
+  const alreadyLinked = parent.parent.linkedAthletes.some(
+    (id) => String(id) === String(athlete._id),
+  );
+
+  if (!alreadyLinked) {
     parent.parent.linkedAthletes.push(athlete._id);
   }
 
   await athlete.save();
   await parent.save();
 
-  return { linked: true };
+  return {
+    linked: true,
+    parentId: String(parent._id),
+    athleteId: String(athlete._id),
+  };
 }
 
-export async function parentUploadDocument(
-  userId: string,
-  documentUrl: string,
-) {
-  const u = await getParentById(userId);
+export async function submitParentDocument(userId: string, dto: DocumentDTO) {
+  const parent = await getParentById(userId);
 
-  const nextDocumentKey = requireOwnedS3Key(
-    documentUrl,
-    "documentUrl",
+  const submission = await applyDocumentSubmission({
     userId,
-    "documents",
-  );
-  await cleanupOldOwnedKey({
-    oldKey: u.parent.verification?.documentUrl,
-    newKey: nextDocumentKey,
-    userId,
-    folder: "documents",
+    documentUrl: dto.documentUrl,
+    profile: parent.parent,
+    step: 4,
   });
 
-  u.parent.verification = u.parent.verification || {};
-  u.parent.verification.documentUrl = nextDocumentKey;
-  u.parent.verification.status = "pending";
-  u.parent.verification.submittedAt = new Date();
+  await parent.save();
 
-  u.parent.onboarding = u.parent.onboarding || {};
-  u.parent.onboarding.step = nextOnboardingStep(u.parent.onboarding.step, 4);
-  u.parent.onboarding.completed = true;
-
-  await u.save();
-  return { submitted: true, status: u.parent.verification.status };
+  return submission;
 }
 
-export async function athleteAbout(
-  userId: string,
-  payload: AthleteAboutPayload,
-) {
-  const u = await getAthleteById(userId);
+export async function updateAthleteAbout(userId: string, dto: AthleteAboutDTO) {
+  const athlete = await getAthleteById(userId);
 
-  if (payload.photoUrl !== undefined) {
-    const nextPhotoKey = requireOwnedS3Key(
-      payload.photoUrl,
-      "photoUrl",
-      userId,
-      "avatars",
-    );
-    await cleanupOldOwnedKey({
-      oldKey: u.athlete.photoUrl,
-      newKey: nextPhotoKey,
-      userId,
-      folder: "avatars",
-    });
-    u.athlete.photoUrl = nextPhotoKey;
-  }
-
-  u.athlete.fullName = payload.fullName ?? u.athlete.fullName;
-  u.athlete.gender = payload.gender ?? u.athlete.gender;
-  u.athlete.cityLocation = payload.cityLocation ?? u.athlete.cityLocation;
-
-  u.displayName = u.athlete.fullName || u.displayName;
-  u.avatarUrl = u.athlete.photoUrl || u.avatarUrl;
-
-  u.athlete.onboarding = u.athlete.onboarding || {};
-  u.athlete.onboarding.step = nextOnboardingStep(u.athlete.onboarding.step, 1);
-
-  await u.save();
-  return u;
-}
-
-export async function athleteDob(userId: string, dobISO: string) {
-  const u = await getAthleteById(userId);
-
-  const dob = parseDobAndValidate13Plus(dobISO);
-  u.athlete.dob = dob;
-
-  u.athlete.onboarding = u.athlete.onboarding || {};
-  u.athlete.onboarding.step = nextOnboardingStep(u.athlete.onboarding.step, 2);
-
-  await u.save();
-  return u;
-}
-
-export async function athleteSport(
-  userId: string,
-  sport: string,
-  position?: string,
-) {
-  const u = await getAthleteById(userId);
-
-  u.athlete.sport = sport;
-  u.athlete.position = position ?? u.athlete.position;
-
-  u.athlete.onboarding = u.athlete.onboarding || {};
-  u.athlete.onboarding.step = nextOnboardingStep(u.athlete.onboarding.step, 3);
-
-  await u.save();
-  return u;
-}
-
-export async function athletePrivacy(
-  userId: string,
-  privacy: AthletePrivacyPayload,
-) {
-  const u = await getAthleteById(userId);
-
-  u.athlete.privacy = { ...u.athlete.privacy, ...privacy };
-
-  u.athlete.onboarding = u.athlete.onboarding || {};
-  u.athlete.onboarding.step = nextOnboardingStep(u.athlete.onboarding.step, 4);
-
-  await u.save();
-  return u;
-}
-
-export async function athleteUploadDocument(
-  userId: string,
-  documentUrl: string,
-) {
-  const u = await getAthleteById(userId);
-
-  const nextDocumentKey = requireOwnedS3Key(
-    documentUrl,
-    "documentUrl",
+  const athleteAbout = await applyAboutUpdate({
     userId,
-    "documents",
-  );
-  await cleanupOldOwnedKey({
-    oldKey: u.athlete.verification?.documentUrl,
-    newKey: nextDocumentKey,
-    userId,
-    folder: "documents",
+    payload: dto,
+    profile: athlete.athlete,
+    doc: athlete,
+    step: 1,
   });
 
-  u.athlete.verification = u.athlete.verification || {};
-  u.athlete.verification.documentUrl = nextDocumentKey;
-  u.athlete.verification.status = "pending";
-  u.athlete.verification.submittedAt = new Date();
+  await athlete.save();
 
-  u.athlete.onboarding = u.athlete.onboarding || {};
-  u.athlete.onboarding.step = nextOnboardingStep(u.athlete.onboarding.step, 5);
-  u.athlete.onboarding.completed = true;
-
-  await u.save();
-  return { submitted: true, status: u.athlete.verification.status };
+  return {
+    updated: true,
+    athlete: athleteAbout,
+  };
 }
 
-export async function parentMe(userId: string) {
-  const u = (await ParentUserModel.findById(
+export async function updateAthleteDob(userId: string, dto: AthleteDobDTO) {
+  const athlete = await getAthleteById(userId);
+
+  const dob = parseDobAndValidate13Plus(dto.dob);
+  athlete.athlete.dob = dob;
+
+  const onboarding = markOnboardingStep(athlete.athlete, 2);
+
+  await athlete.save();
+
+  return {
+    updated: true,
+    dob,
+    onboarding,
+  };
+}
+
+export async function updateAthleteSport(userId: string, dto: AthleteSportDTO) {
+  const athlete = await getAthleteById(userId);
+
+  athlete.athlete.sport = dto.sport;
+  athlete.athlete.position = dto.position ?? athlete.athlete.position;
+
+  const onboarding = markOnboardingStep(athlete.athlete, 3);
+
+  await athlete.save();
+
+  return {
+    updated: true,
+    sport: athlete.athlete.sport,
+    position: athlete.athlete.position,
+    onboarding,
+  };
+}
+
+export async function updateAthletePrivacy(
+  userId: string,
+  dto: AthletePrivacyDTO,
+) {
+  const athlete = await getAthleteById(userId);
+
+  athlete.athlete.privacy = {
+    ...(athlete.athlete.privacy || {}),
+    ...dto,
+  };
+
+  const onboarding = markOnboardingStep(athlete.athlete, 4);
+
+  await athlete.save();
+
+  return {
+    updated: true,
+    privacy: athlete.athlete.privacy,
+    onboarding,
+  };
+}
+
+export async function submitAthleteDocument(userId: string, dto: DocumentDTO) {
+  const athlete = await getAthleteById(userId);
+
+  const submission = await applyDocumentSubmission({
+    userId,
+    documentUrl: dto.documentUrl,
+    profile: athlete.athlete,
+    step: 5,
+  });
+
+  await athlete.save();
+
+  return submission;
+}
+
+export async function getParentProfile(userId: string) {
+  const user = (await ParentUserModel.findById(
     userId,
   ).lean()) as ParentLeanDoc | null;
-  if (!u) throw new AppError("Parent not found", 404, "NOT_FOUND");
+  if (!user) throw new AppError("Parent not found", 404, "NOT_FOUND");
 
-  const photo = await resolveMediaField(u.parent?.photoUrl);
-  const document = await resolveMediaField(u.parent?.verification?.documentUrl);
-
-  return {
-    id: String(u._id),
-    email: u.email,
-    role: u.role,
-    displayName: u.displayName ?? null,
-    avatarUrl: u.avatarUrl ?? null,
-    parent: {
-      ...(u.parent || {}),
-      photo,
-      document,
-    },
-  };
-}
-
-export async function athleteMe(userId: string) {
-  const u = (await AthleteUserModel.findById(
-    userId,
-  ).lean()) as AthleteLeanDoc | null;
-  if (!u) throw new AppError("Athlete not found", 404, "NOT_FOUND");
-
-  const photo = await resolveMediaField(u.athlete?.photoUrl);
+  const photo = await resolveMediaField(user.parent?.photoUrl);
   const document = await resolveMediaField(
-    u.athlete?.verification?.documentUrl,
+    user.parent?.verification?.documentUrl,
   );
 
   return {
-    id: String(u._id),
-    email: u.email,
-    role: u.role,
-    displayName: u.displayName ?? null,
-    avatarUrl: u.avatarUrl ?? null,
-    athlete: {
-      ...(u.athlete || {}),
+    id: String(user._id),
+    email: user.email,
+    role: user.role,
+    displayName: user.displayName ?? null,
+    avatarUrl: user.avatarUrl ?? null,
+    parent: {
+      ...(user.parent || {}),
       photo,
       document,
     },
   };
 }
 
-/**
- * Invite athlete (under-13 flow support): create athlete with invited flag.
- */
-export async function inviteAthlete(parentId: string, athleteEmail: string) {
+export async function getAthleteProfile(userId: string) {
+  const user = (await AthleteUserModel.findById(
+    userId,
+  ).lean()) as AthleteLeanDoc | null;
+  if (!user) throw new AppError("Athlete not found", 404, "NOT_FOUND");
+
+  const photo = await resolveMediaField(user.athlete?.photoUrl);
+  const document = await resolveMediaField(
+    user.athlete?.verification?.documentUrl,
+  );
+
+  return {
+    id: String(user._id),
+    email: user.email,
+    role: user.role,
+    displayName: user.displayName ?? null,
+    avatarUrl: user.avatarUrl ?? null,
+    athlete: {
+      ...(user.athlete || {}),
+      photo,
+      document,
+    },
+  };
+}
+
+export async function inviteAthlete(parentId: string, dto: InviteAthleteDTO) {
   const parent = await getParentById(parentId);
 
-  const existing = await UserModel.findOne({ email: athleteEmail }).lean();
+  const email = String(dto.email || "")
+    .trim()
+    .toLowerCase();
+  const existing = await UserModel.findOne({ email }).lean();
   if (existing) {
     throw new AppError("User already exists with this email", 409, "CONFLICT");
   }
 
   const athlete = await AthleteUserModel.create({
-    email: athleteEmail,
+    email,
     role: "athlete",
     passwordHash: null,
     isEmailVerified: false,
@@ -529,5 +607,8 @@ export async function inviteAthlete(parentId: string, athleteEmail: string) {
     },
   });
 
-  return { invited: true, athleteId: String(athlete._id) };
+  return {
+    invited: true,
+    athleteId: String(athlete._id),
+  };
 }

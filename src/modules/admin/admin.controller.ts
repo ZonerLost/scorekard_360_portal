@@ -1,38 +1,136 @@
 import type { Request, Response } from "express";
+import { getAuthenticatedUser } from "../../middlewares/auth.middleware";
 import { sendSuccess } from "../../shared/utils/apiResponse";
-import * as service from "./admin.service";
+import * as adminService from "./admin.service";
+import type {
+  ChangeUserRoleDTO,
+  ModerationQueueQuery,
+} from "./admin.types";
+
+function parsePositiveNumber(value: unknown): number | undefined {
+  if (value === undefined || value === null || value === "") {
+    return undefined;
+  }
+
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return undefined;
+  }
+
+  return parsed;
+}
+
+function parseModerationQueueQuery(req: Request): ModerationQueueQuery {
+  const stateRaw = String(req.query.state || "").trim().toLowerCase();
+  const state = (
+    ["pending", "approved", "rejected", "flagged"] as const
+  ).includes(stateRaw as ModerationQueueQuery["state"])
+    ? (stateRaw as ModerationQueueQuery["state"])
+    : undefined;
+
+  return {
+    state,
+    page: parsePositiveNumber(req.query.page),
+    limit: parsePositiveNumber(req.query.limit),
+  };
+}
 
 export async function bootstrap(req: Request, res: Response) {
   const { secret, email, password } = req.body;
-  const data = await service.bootstrapAdmin(secret, email, password);
+  const data = await adminService.bootstrapAdmin(secret, email, password);
   return sendSuccess(res, data, "Admin created");
 }
 
 export async function listUsers(req: Request, res: Response) {
   const page = Number(req.query.page || 1);
   const limit = Number(req.query.limit || 20);
-  const data = await service.listUsers(page, limit);
+  const data = await adminService.listUsers(page, limit);
   return sendSuccess(res, data, "OK");
 }
 
 export async function suspend(req: Request, res: Response) {
-  const data = await service.suspendUser(req.params.id, req.body.reason);
+  const data = await adminService.suspendUser(
+    String(req.params.id),
+    req.body.reason,
+  );
   return sendSuccess(res, data, "User suspended");
 }
 
 export async function unsuspend(req: Request, res: Response) {
-  const data = await service.unsuspendUser(req.params.id);
+  const data = await adminService.unsuspendUser(String(req.params.id));
   return sendSuccess(res, data, "User unsuspended");
+}
+
+export async function changeRole(req: Request, res: Response) {
+  const dto = req.body as ChangeUserRoleDTO;
+  const data = await adminService.changeUserRole(
+    String(req.params.id),
+    String(dto.role || ""),
+  );
+  return sendSuccess(res, data, "User role updated");
 }
 
 export async function verifyParent(req: Request, res: Response) {
   const { status, notes } = req.body;
-  const data = await service.verifyParent(req.params.id, status, notes);
+  const data = await adminService.verifyParent(
+    String(req.params.id),
+    status,
+    notes,
+  );
   return sendSuccess(res, data, "Parent verification updated");
 }
 
 export async function verifyAthlete(req: Request, res: Response) {
   const { status, notes } = req.body;
-  const data = await service.verifyAthlete(req.params.id, status, notes);
+  const data = await adminService.verifyAthlete(
+    String(req.params.id),
+    status,
+    notes,
+  );
   return sendSuccess(res, data, "Athlete verification updated");
+}
+
+export async function moderationQueue(req: Request, res: Response) {
+  const query = parseModerationQueueQuery(req);
+  const data = await adminService.listReviewModerationQueue(query);
+  return sendSuccess(res, data, "Moderation queue fetched");
+}
+
+async function moderationAction(
+  req: Request,
+  res: Response,
+  state: "approved" | "rejected" | "flagged",
+  message: string,
+) {
+  const user = getAuthenticatedUser(req);
+  const reason = String(req.body?.reason || "").trim();
+  const reviewId = String(req.params.id);
+
+  const doc =
+    state === "approved"
+      ? await adminService.approveReview(user.id, reviewId, reason)
+      : state === "rejected"
+        ? await adminService.rejectReview(user.id, reviewId, reason)
+        : await adminService.flagReview(user.id, reviewId, reason);
+
+  return sendSuccess(
+    res,
+    {
+      id: String(doc._id),
+      state: doc.moderation?.state || state,
+    },
+    message,
+  );
+}
+
+export function approveReview(req: Request, res: Response) {
+  return moderationAction(req, res, "approved", "Review approved");
+}
+
+export function rejectReview(req: Request, res: Response) {
+  return moderationAction(req, res, "rejected", "Review rejected");
+}
+
+export function flagReview(req: Request, res: Response) {
+  return moderationAction(req, res, "flagged", "Review flagged");
 }

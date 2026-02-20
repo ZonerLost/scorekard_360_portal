@@ -15,6 +15,8 @@ import {
   signRefreshToken,
   verifyRefreshToken,
 } from "../../shared/utils/tokens";
+import { logger } from "../../config/logger";
+import { sendOtpEmail } from "../../shared/services/email/email.service";
 import type { Role } from "../../shared/constants/roles";
 import type { LoginResult, RegisterResult } from "./auth.types";
 
@@ -22,9 +24,43 @@ function otpExpiry(minutes = 10) {
   return new Date(Date.now() + minutes * 60 * 1000);
 }
 
-function logOtp(email: string, code: string, purpose: string) {
-  // No integrations in MVP: log it (replace later with email provider)
-  console.log(`[OTP:${purpose}] email=${email} code=${code}`);
+type OtpStateSnapshot = {
+  codeHash: string | null;
+  expiresAt: Date | null;
+  lastSentAt: Date | null;
+  resendCount: number;
+};
+
+function captureOtpState(state: any): OtpStateSnapshot {
+  return {
+    codeHash: state?.codeHash ?? null,
+    expiresAt: state?.expiresAt ?? null,
+    lastSentAt: state?.lastSentAt ?? null,
+    resendCount: state?.resendCount ?? 0,
+  };
+}
+
+function restoreOtpState(state: any, snapshot: OtpStateSnapshot) {
+  state.codeHash = snapshot.codeHash;
+  state.expiresAt = snapshot.expiresAt;
+  state.lastSentAt = snapshot.lastSentAt;
+  state.resendCount = snapshot.resendCount;
+}
+
+async function rollbackOtpState(
+  userDoc: any,
+  field: "emailVerification" | "passwordReset",
+  snapshot: OtpStateSnapshot,
+) {
+  try {
+    restoreOtpState((userDoc as any)[field], snapshot);
+    await userDoc.save();
+  } catch (err) {
+    logger.error(
+      { err, field },
+      "Failed to rollback OTP state after email send failure",
+    );
+  }
 }
 
 export async function register(
@@ -45,7 +81,8 @@ export async function register(
     userDoc = await AthleteUserModel.create({ email, passwordHash, role });
   else userDoc = await UserModel.create({ email, passwordHash, role });
 
-  // send email OTP
+  const previousOtpState = captureOtpState(userDoc.emailVerification);
+
   const code = randomNumericCode(6);
   userDoc.emailVerification.codeHash = sha256(code);
   userDoc.emailVerification.expiresAt = otpExpiry(10);
@@ -53,7 +90,12 @@ export async function register(
   userDoc.emailVerification.resendCount = 0;
   await userDoc.save();
 
-  logOtp(email, code, "verify_email");
+  try {
+    await sendOtpEmail({ to: email, code, purpose: "verify_email" });
+  } catch {
+    await rollbackOtpState(userDoc, "emailVerification", previousOtpState);
+    throw new AppError("Email delivery failed", 502, "EMAIL_SEND_FAILED");
+  }
 
   return { userId: String(userDoc._id), role, email, emailOtpSent: true };
 }
@@ -96,6 +138,8 @@ export async function resendEmailCode(email: string) {
 
   if (user.isEmailVerified) return { sent: false, reason: "already_verified" };
 
+  const previousOtpState = captureOtpState((user as any).emailVerification);
+
   const code = randomNumericCode(6);
   (user as any).emailVerification.codeHash = sha256(code);
   (user as any).emailVerification.expiresAt = otpExpiry(10);
@@ -104,7 +148,13 @@ export async function resendEmailCode(email: string) {
     ((user as any).emailVerification.resendCount || 0) + 1;
   await user.save();
 
-  logOtp(email, code, "verify_email_resend");
+  try {
+    await sendOtpEmail({ to: email, code, purpose: "verify_email_resend" });
+  } catch {
+    await rollbackOtpState(user, "emailVerification", previousOtpState);
+    throw new AppError("Email delivery failed", 502, "EMAIL_SEND_FAILED");
+  }
+
   return { sent: true };
 }
 
@@ -185,6 +235,8 @@ export async function forgotPassword(email: string) {
   // Do not reveal existence
   if (!user) return { sent: true };
 
+  const previousOtpState = captureOtpState((user as any).passwordReset);
+
   const code = randomNumericCode(6);
   (user as any).passwordReset.codeHash = sha256(code);
   (user as any).passwordReset.expiresAt = otpExpiry(10);
@@ -193,7 +245,13 @@ export async function forgotPassword(email: string) {
     ((user as any).passwordReset.resendCount || 0) + 1;
   await user.save();
 
-  logOtp(email, code, "forgot_password");
+  try {
+    await sendOtpEmail({ to: email, code, purpose: "forgot_password" });
+  } catch {
+    await rollbackOtpState(user, "passwordReset", previousOtpState);
+    throw new AppError("Email delivery failed", 502, "EMAIL_SEND_FAILED");
+  }
+
   return { sent: true };
 }
 

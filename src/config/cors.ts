@@ -1,17 +1,11 @@
-﻿import type { CorsOptions } from "cors";
-import { env } from "./env";
+import type { CorsOptions } from "cors";
 
 export const corsOptions: CorsOptions = {
-  origin: (origin, cb) => {
-    const allowed = env.CORS_ORIGIN;
-
-    // allow server-to-server / Postman
-    if (!origin) return cb(null, true);
-
-    if (allowed === "*" || allowed.split(",").map(s => s.trim()).includes(origin)) {
-      return cb(null, true);
-    }
-    return cb(new Error("CORS blocked: origin not allowed"), false);
-  },
+  origin: true,
   credentials: true,
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+  exposedHeaders: ["Set-Cookie"],
+  preflightContinue: false,
+  optionsSuccessStatus: 204,
 };
