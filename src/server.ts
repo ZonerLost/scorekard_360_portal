@@ -13,6 +13,9 @@ import { verifyTransporter } from "./shared/services/email/smtpTransport";
 
 const app = createApp();
 const isVercel = process.env.VERCEL === "1";
+const isProd = process.env.NODE_ENV === "production" || isVercel;
+
+logger.info({ isProd, isVercel }, "Logger initialized");
 
 export default app;
 
