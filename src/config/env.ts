@@ -3,6 +3,9 @@ import { z } from "zod";
 
 dotenv.config();
 
+const defaultSwaggerEnabled =
+  process.env.NODE_ENV === "production" ? "false" : "true";
+
 const envSchema = z.object({
   NODE_ENV: z.string().default("development"),
   PORT: z.coerce.number().default(8080),
@@ -29,6 +32,20 @@ const envSchema = z.object({
 
   RATE_LIMIT_WINDOW_MS: z.coerce.number().default(15 * 60 * 1000),
   RATE_LIMIT_MAX: z.coerce.number().default(120),
+
+  SWAGGER_ENABLED: z
+    .string()
+    .default(defaultSwaggerEnabled)
+    .transform((value) => {
+      const normalized = value.trim().toLowerCase();
+      return (
+        normalized === "true" ||
+        normalized === "1" ||
+        normalized === "yes" ||
+        normalized === "on"
+      );
+    }),
+  SWAGGER_PASSWORD: z.string().optional().default(""),
 });
 
 export const env = envSchema.parse(process.env);

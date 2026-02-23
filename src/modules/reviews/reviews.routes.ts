@@ -41,6 +41,37 @@ router.patch(
 );
 
 // Public listing
+/**
+ * @openapi
+ * /reviews/program/{programId}:
+ *   get:
+ *     tags:
+ *       - Reviews
+ *     summary: List reviews for a program
+ *     security: []
+ *     parameters:
+ *       - in: path
+ *         name: programId
+ *         required: true
+ *         schema:
+ *           type: string
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *       - in: query
+ *         name: sortBy
+ *         schema:
+ *           type: string
+ *           enum: [topRated, newest, mostHelpful]
+ *     responses:
+ *       200:
+ *         description: Program reviews
+ */
 router.get(
   "/program/:programId",
   attachUserIfPresent,
@@ -57,11 +88,59 @@ router.get(
 );
 
 // Review lifecycle
+/**
+ * @openapi
+ * /reviews:
+ *   post:
+ *     tags:
+ *       - Reviews
+ *     summary: Create a review
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: "#/components/schemas/ReviewCreateRequest"
+ *     responses:
+ *       200:
+ *         description: Review created
+ *       401:
+ *         description: Unauthorized
+ */
 router.post("/", requireAuth, validate(v.createReviewSchema), c.create);
 router.patch("/:id", requireAuth, validate(v.updateReviewSchema), c.update);
 router.delete("/:id", requireAuth, validate(v.reviewIdParamsSchema), c.remove);
 
 // Coach response
+/**
+ * @openapi
+ * /reviews/{id}/coach-response:
+ *   post:
+ *     tags:
+ *       - Reviews
+ *     summary: Add coach response to an existing review
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: "#/components/schemas/CoachResponseRequest"
+ *     responses:
+ *       200:
+ *         description: Coach response saved
+ *       401:
+ *         description: Unauthorized
+ */
 router.post(
   "/:id/coach-response",
   requireAuth,

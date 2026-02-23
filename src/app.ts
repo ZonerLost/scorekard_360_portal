@@ -2,11 +2,15 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
+import swaggerUi from "swagger-ui-express";
 
+import { env } from "./config/env";
 import { logger } from "./config/logger";
+import { swaggerSpec } from "./config/swagger";
 import { corsOptions } from "./config/cors";
 import { connectMongoOnce } from "./db/mongo";
 import { apiRateLimiter } from "./middlewares/rateLimit.middleware";
+import { swaggerBasicAuth } from "./middlewares/swaggerAuth.middleware";
 import routes from "./routes";
 import healthRoutes from "./routes/health.routes";
 import { errorMiddleware } from "./middlewares/error.middleware";
@@ -54,6 +58,21 @@ export function createApp() {
 
   app.use("/", healthRoutes);
   app.use("/api/v1", healthRoutes);
+
+  if (env.SWAGGER_ENABLED) {
+    const swaggerGuards = env.SWAGGER_PASSWORD ? [swaggerBasicAuth] : [];
+
+    app.use(
+      "/api/v1/docs",
+      ...swaggerGuards,
+      swaggerUi.serve,
+      swaggerUi.setup(swaggerSpec, { explorer: true }),
+    );
+    app.get("/api/v1/docs.json", ...swaggerGuards, (_req, res) => {
+      return res.status(200).json(swaggerSpec);
+    });
+  }
+
   app.use("/api/v1", apiRateLimiter, routes);
 
   app.use((_req, res) =>
