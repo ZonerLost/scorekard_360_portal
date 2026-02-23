@@ -4,13 +4,11 @@ import * as c from "./providers.controller";
 
 const router = Router();
 
-// Public (Explore/Home)
 /**
  * @openapi
  * /providers/search:
  *   get:
- *     tags:
- *       - Providers
+ *     tags: [Providers]
  *     summary: Search public providers
  *     security: []
  *     parameters:
@@ -32,15 +30,25 @@ const router = Router();
  *           type: integer
  *     responses:
  *       200:
- *         description: Matching providers
+ *         description: Success
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiSuccess"
+ *       400:
+ *         description: Bad request
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
  */
 router.get("/search", c.search);
+
 /**
  * @openapi
  * /providers/nearby:
  *   get:
- *     tags:
- *       - Providers
+ *     tags: [Providers]
  *     summary: Find nearby providers by coordinates
  *     security: []
  *     parameters:
@@ -64,16 +72,26 @@ router.get("/search", c.search);
  *           type: integer
  *     responses:
  *       200:
- *         description: Nearby providers
+ *         description: Success
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiSuccess"
+ *       400:
+ *         description: Bad request
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
  */
 router.get("/nearby", c.nearby);
+
 /**
  * @openapi
  * /providers/{id}:
  *   get:
- *     tags:
- *       - Providers
- *     summary: Get a public provider by id
+ *     tags: [Providers]
+ *     summary: Get public provider details
  *     security: []
  *     parameters:
  *       - in: path
@@ -83,16 +101,146 @@ router.get("/nearby", c.nearby);
  *           type: string
  *     responses:
  *       200:
- *         description: Provider details
+ *         description: Success
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiSuccess"
  *       404:
- *         description: Provider not found
+ *         description: Not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
  */
 router.get("/:id", c.getPublic);
 
-// Auth (owner/admin)
+/**
+ * @openapi
+ * /providers:
+ *   post:
+ *     tags: [Providers]
+ *     summary: Create provider
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             additionalProperties: true
+ *     responses:
+ *       200:
+ *         description: Success
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiSuccess"
+ *       401:
+ *         description: Unauthorized
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
+ */
 router.post("/", requireAuth, c.create);
+
+/**
+ * @openapi
+ * /providers/{id}:
+ *   patch:
+ *     tags: [Providers]
+ *     summary: Update provider
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             additionalProperties: true
+ *     responses:
+ *       200:
+ *         description: Success
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiSuccess"
+ *       401:
+ *         description: Unauthorized
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
+ */
 router.patch("/:id", requireAuth, c.update);
+
+/**
+ * @openapi
+ * /providers/{id}/publish:
+ *   post:
+ *     tags: [Providers]
+ *     summary: Publish provider
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Success
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiSuccess"
+ *       401:
+ *         description: Unauthorized
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
+ */
 router.post("/:id/publish", requireAuth, c.publish);
+
+/**
+ * @openapi
+ * /providers/{id}/unpublish:
+ *   post:
+ *     tags: [Providers]
+ *     summary: Unpublish provider
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Success
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiSuccess"
+ *       401:
+ *         description: Unauthorized
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
+ */
 router.post("/:id/unpublish", requireAuth, c.unpublish);
 
 export default router;

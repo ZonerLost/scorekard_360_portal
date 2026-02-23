@@ -1,12 +1,17 @@
 import path from "path";
 import swaggerJSDoc, { type Options } from "swagger-jsdoc";
 
-const baseDir = path.resolve(__dirname, "..");
+const cwd = process.cwd();
+const toGlob = (...parts: string[]) =>
+  path.join(cwd, ...parts).replace(/\\/g, "/");
+
 const apis = [
-  `${baseDir}/routes/*.ts`,
-  `${baseDir}/routes/*.js`,
-  `${baseDir}/modules/**/*.routes.ts`,
-  `${baseDir}/modules/**/*.routes.js`,
+  toGlob("src", "routes", "**", "*.ts"),
+  toGlob("src", "modules", "**", "*.routes.ts"),
+  toGlob("src", "routes", "**", "*.js"),
+  toGlob("src", "modules", "**", "*.routes.js"),
+  toGlob("dist", "routes", "**", "*.js"),
+  toGlob("dist", "modules", "**", "*.routes.js"),
 ];
 
 const options: Options = {
@@ -23,7 +28,7 @@ const options: Options = {
         description: "Production",
       },
       {
-        url: "http://localhost:5000/api/v1",
+        url: "http://localhost:4000/api/v1",
         description: "Local",
       },
     ],
