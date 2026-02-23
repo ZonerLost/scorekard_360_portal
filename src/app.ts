@@ -5,8 +5,10 @@ import cookieParser from "cookie-parser";
 
 import { logger } from "./config/logger";
 import { corsOptions } from "./config/cors";
+import { connectMongoOnce } from "./db/mongo";
 import { apiRateLimiter } from "./middlewares/rateLimit.middleware";
 import routes from "./routes";
+import healthRoutes from "./routes/health.routes";
 import { errorMiddleware } from "./middlewares/error.middleware";
 
 export function createApp() {
@@ -36,18 +38,22 @@ export function createApp() {
     next();
   });
 
+  app.use(async (_req, _res, next) => {
+    try {
+      await connectMongoOnce();
+      next();
+    } catch (err) {
+      next(err);
+    }
+  });
+
   // Fast root checks
   app.get("/", (_req, res) => {
     return res.status(200).send("OK");
   });
 
-  app.get("/health", (_req, res) => {
-    return res.status(200).json({
-      ok: true,
-      ts: new Date().toISOString(),
-    });
-  });
-
+  app.use("/", healthRoutes);
+  app.use("/api/v1", healthRoutes);
   app.use("/api/v1", apiRateLimiter, routes);
 
   app.use((_req, res) =>

@@ -1,10 +1,9 @@
-﻿import { Router } from "express";
-import { sendSuccess } from "../shared/utils/apiResponse";
+import { Router } from "express";
 
 const router = Router();
 
-router.get("/health", (req, res) => {
-  return sendSuccess(res, { ok: true, uptime: process.uptime() }, "Healthy");
+router.get("/health", (_req, res) => {
+  return res.status(200).json({ ok: true });
 });
 
 export default router;

@@ -7,14 +7,19 @@ import {
   setEmailProvider,
 } from "./config/email";
 import { logger } from "./config/logger";
-import { connectMongo } from "./db/mongo";
+import { connectMongoOnce } from "./db/mongo";
 import { ensureIndexes } from "./db/indexes";
 import { verifyTransporter } from "./shared/services/email/smtpTransport";
 
-async function bootstrap() {
+const app = createApp();
+const isVercel = process.env.VERCEL === "1";
+
+export default app;
+
+async function bootstrapLocal() {
   logger.info({ nodeEnv: env.NODE_ENV }, "Bootstrapping API server");
 
-  await connectMongo();
+  await connectMongoOnce();
   await ensureIndexes();
   logger.info(getRedactedEmailConfig(), "Email configuration loaded");
 
@@ -36,8 +41,6 @@ async function bootstrap() {
     }
   }
 
-  const app = createApp();
-
   if (env.NODE_ENV === "development") {
     logger.info("Debug routes enabled at /api/v1/_debug (development only)");
   }
@@ -53,7 +56,9 @@ async function bootstrap() {
   });
 }
 
-bootstrap().catch((err) => {
-  logger.error({ err }, "Failed to bootstrap server");
-  process.exit(1);
-});
+if (!isVercel && require.main === module) {
+  bootstrapLocal().catch((err) => {
+    logger.error({ err }, "Failed to bootstrap server");
+    process.exit(1);
+  });
+}

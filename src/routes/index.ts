@@ -1,7 +1,7 @@
 import { Router } from "express";
-import healthRoutes from "./health.routes";
 import emailDebugRoutes from "./_debug/email.debug.routes";
 
+import { env } from "../config/env";
 import { authRoutes } from "../modules/auth";
 import { onboardingRoutes } from "../modules/onboarding";
 import { usersRoutes } from "../modules/users";
@@ -15,9 +15,7 @@ import { watchlistRoutes } from "../modules/watchlist";
 
 const router = Router();
 
-router.use(healthRoutes);
-
-if (process.env.NODE_ENV === "development") {
+if (env.NODE_ENV === "development") {
   router.use("/_debug", emailDebugRoutes);
 }
 

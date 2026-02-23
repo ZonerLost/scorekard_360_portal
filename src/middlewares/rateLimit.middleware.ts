@@ -8,8 +8,14 @@ export const apiRateLimiter = rateLimit({
   legacyHeaders: false,
   skip: (req) => {
     if (req.method === "OPTIONS") return true;
-    if (req.path === "/" || req.path === "/health") return true;
-    if (req.originalUrl === "/" || req.originalUrl === "/health") return true;
+
+    const isHealthRoute =
+      req.path === "/health" ||
+      req.originalUrl === "/health" ||
+      req.originalUrl === "/api/v1/health";
+
+    if (isHealthRoute) return true;
+
     return false;
   },
 });
