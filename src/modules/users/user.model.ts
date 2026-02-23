@@ -64,8 +64,10 @@ const BaseUserSchema = new Schema(
 
 BaseUserSchema.index({ role: 1, isActive: 1 });
 
-export const UserModel =
-  mongoose.models.User || mongoose.model("User", BaseUserSchema);
+const existingUserModel = mongoose.models.User as mongoose.Model<any> | undefined;
+
+export const UserModel: mongoose.Model<any> =
+  existingUserModel || mongoose.model("User", BaseUserSchema);
 
 /**
  * ===========================
