@@ -61,19 +61,25 @@ export function createApp() {
 
   if (env.SWAGGER_ENABLED) {
     const swaggerGuards = env.SWAGGER_PASSWORD ? [swaggerBasicAuth] : [];
+    const swaggerUiOptions = {
+      explorer: true,
+      swaggerOptions: { url: "/api/v1/docs.json" },
+    };
 
     app.get("/api/v1/docs.json", ...swaggerGuards, (_req, res) => {
       return res.status(200).json(swaggerSpec);
     });
 
-    app.use("/docs", ...swaggerGuards, swaggerUi.serve);
-    app.get(
+    app.use(
       "/docs",
       ...swaggerGuards,
-      swaggerUi.setup(swaggerSpec, {
-        explorer: true,
-        swaggerOptions: { url: "/api/v1/docs.json" },
-      }),
+      ...swaggerUi.serveFiles(swaggerSpec, swaggerUiOptions),
+    );
+    app.get("/docs", ...swaggerGuards, swaggerUi.setup(swaggerSpec, swaggerUiOptions));
+    app.get(
+      "/docs/",
+      ...swaggerGuards,
+      swaggerUi.setup(swaggerSpec, swaggerUiOptions),
     );
   }
 
