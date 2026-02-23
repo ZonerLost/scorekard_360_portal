@@ -1,4 +1,4 @@
-import { createApp } from "./app";
+import app from "./app";
 import { env } from "./config/env";
 import {
   emailConfig,
@@ -11,7 +11,6 @@ import { connectMongoOnce } from "./db/mongo";
 import { ensureIndexes } from "./db/indexes";
 import { verifyTransporter } from "./shared/services/email/smtpTransport";
 
-const app = createApp();
 const isVercel = process.env.VERCEL === "1";
 const isProd = process.env.NODE_ENV === "production" || isVercel;
 
@@ -59,7 +58,7 @@ async function bootstrapLocal() {
   });
 }
 
-if (!isVercel && require.main === module) {
+if (!process.env.VERCEL && require.main === module) {
   bootstrapLocal().catch((err) => {
     logger.error({ err }, "Failed to bootstrap server");
     process.exit(1);
