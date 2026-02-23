@@ -38,6 +38,11 @@ Set these in the Vercel Project Settings -> Environment Variables:
 - `https://<your-vercel-domain>/health`
 - `https://<your-vercel-domain>/api/v1/health`
 
+## Swagger Docs URLs
+
+- `https://<your-vercel-domain>/docs`
+- `https://<your-vercel-domain>/api/v1/docs.json`
+
 ## Notes
 
 - Vercel cannot connect to your local MongoDB instance. Use MongoDB Atlas or another publicly reachable MongoDB deployment.

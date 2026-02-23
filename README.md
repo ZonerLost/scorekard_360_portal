@@ -50,6 +50,11 @@ API starts at:
 * `http://localhost:4000/health`
 * `http://localhost:4000/api/v1/health`
 
+Swagger docs:
+
+* `http://localhost:5000/docs`
+* `http://localhost:5000/api/v1/docs.json`
+
 ---
 
 ## Environment Variables
