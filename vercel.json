@@ -2,7 +2,7 @@
   "version": 2,
   "functions": {
     "src/app.ts": {
-      "includeFiles": "node_modules/swagger-ui-dist/**"
+      "includeFiles": "{src/**/*.ts,node_modules/swagger-ui-dist/**}"
     }
   },
   "rewrites": [{ "source": "/(.*)", "destination": "/src/app.ts" }]

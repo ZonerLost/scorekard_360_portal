@@ -1,4 +1,13 @@
+import path from "path";
 import swaggerJSDoc, { type Options } from "swagger-jsdoc";
+
+const baseDir = path.resolve(__dirname, "..");
+const apis = [
+  `${baseDir}/routes/*.ts`,
+  `${baseDir}/routes/*.js`,
+  `${baseDir}/modules/**/*.routes.ts`,
+  `${baseDir}/modules/**/*.routes.js`,
+];
 
 const options: Options = {
   definition: {
@@ -139,7 +148,7 @@ const options: Options = {
     },
     security: [{ bearerAuth: [] }],
   },
-  apis: ["src/routes/*.ts", "src/modules/**/*.routes.ts"],
+  apis,
 };
 
 export const swaggerSpec = swaggerJSDoc(options);

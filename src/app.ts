@@ -75,7 +75,11 @@ export function createApp() {
       ...swaggerGuards,
       ...swaggerUi.serveFiles(swaggerSpec, swaggerUiOptions),
     );
-    app.get("/docs", ...swaggerGuards, swaggerUi.setup(swaggerSpec, swaggerUiOptions));
+    app.get(
+      "/docs",
+      ...swaggerGuards,
+      swaggerUi.setup(swaggerSpec, swaggerUiOptions),
+    );
     app.get(
       "/docs/",
       ...swaggerGuards,
