@@ -48,3 +48,20 @@ export const resetPasswordSchema = z.object({
     newPassword: z.string().min(8),
   }),
 });
+
+export const acceptInviteSchema = z.object({
+  body: z
+    .object({
+      token: z.string().min(20),
+      password: z.string().min(8),
+      confirmPassword: z.string().min(8).optional(),
+    })
+    .refine(
+      (value) =>
+        !value.confirmPassword || value.confirmPassword === value.password,
+      {
+        message: "Passwords do not match",
+        path: ["confirmPassword"],
+      },
+    ),
+});

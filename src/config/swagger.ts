@@ -2,16 +2,20 @@ import path from "path";
 import swaggerJSDoc, { type Options } from "swagger-jsdoc";
 
 const cwd = process.cwd();
-const toGlob = (...parts: string[]) =>
-  path.join(cwd, ...parts).replace(/\\/g, "/");
+const toGlob = (pattern: string) =>
+  path.resolve(cwd, pattern).replace(/\\/g, "/");
 
 const apis = [
-  toGlob("src", "routes", "**", "*.ts"),
-  toGlob("src", "modules", "**", "*.routes.ts"),
-  toGlob("src", "routes", "**", "*.js"),
-  toGlob("src", "modules", "**", "*.routes.js"),
-  toGlob("dist", "routes", "**", "*.js"),
-  toGlob("dist", "modules", "**", "*.routes.js"),
+  toGlob("src/routes/**/*.ts"),
+  toGlob("src/modules/**/*.routes.ts"),
+  toGlob("src/routes/**/*.js"),
+  toGlob("src/modules/**/*.routes.js"),
+  toGlob("dist/routes/**/*.js"),
+  toGlob("dist/modules/**/*.routes.js"),
+  toGlob("src/**/*.routes.ts"),
+  toGlob("src/**/*.docs.ts"),
+  toGlob("dist/**/*.routes.js"),
+  toGlob("dist/**/*.docs.js"),
 ];
 
 const options: Options = {
@@ -98,6 +102,15 @@ const options: Options = {
           required: ["refreshToken"],
           properties: {
             refreshToken: { type: "string", minLength: 10 },
+          },
+        },
+        AcceptInviteRequest: {
+          type: "object",
+          required: ["token", "password"],
+          properties: {
+            token: { type: "string", minLength: 20 },
+            password: { type: "string", minLength: 8 },
+            confirmPassword: { type: "string", minLength: 8 },
           },
         },
         PresignUploadRequest: {

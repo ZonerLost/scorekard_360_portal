@@ -63,8 +63,22 @@ const BaseUserSchema = new Schema(
 );
 
 BaseUserSchema.index({ role: 1, isActive: 1 });
+BaseUserSchema.index({ email: 1 }, { unique: true });
+BaseUserSchema.index({ displayName: 1 });
+BaseUserSchema.index({ "athlete.linkedParent": 1 });
+BaseUserSchema.index({ "parent.linkedAthletes": 1 });
+BaseUserSchema.index({
+  "parent.athleteRequests.athleteId": 1,
+  "parent.athleteRequests.status": 1,
+});
+BaseUserSchema.index({
+  "athlete.parentRequests.parentId": 1,
+  "athlete.parentRequests.status": 1,
+});
 
-const existingUserModel = mongoose.models.User as mongoose.Model<any> | undefined;
+const existingUserModel = mongoose.models.User as
+  | mongoose.Model<any>
+  | undefined;
 
 export const UserModel: mongoose.Model<any> =
   existingUserModel || mongoose.model("User", BaseUserSchema);
@@ -80,8 +94,10 @@ const ParentSchema = new Schema({
     gender: { type: String, default: null },
     cityLocation: { type: String, default: null },
     photoUrl: { type: String, default: null },
+    bio: { type: String, default: null },
 
     interests: { type: [String], default: [] },
+    sportInterests: { type: [String], default: [] },
 
     onboarding: {
       step: { type: Number, default: 0 }, // 0..4
@@ -130,10 +146,12 @@ const AthleteSchema = new Schema({
     gender: { type: String, default: null },
     cityLocation: { type: String, default: null },
     photoUrl: { type: String, default: null },
+    bio: { type: String, default: null },
 
     dob: { type: Date, default: null }, // must be 13+
     sport: { type: String, default: null },
     position: { type: String, default: null },
+    achievementsText: { type: String, default: null },
 
     privacy: {
       location: { type: String, enum: VISIBILITY, default: "private" },
@@ -184,6 +202,9 @@ const AthleteSchema = new Schema({
         ref: "User",
         default: null,
       },
+      inviteTokenHash: { type: String, default: null },
+      inviteExpiresAt: { type: Date, default: null },
+      invitedAt: { type: Date, default: null },
     },
   },
 });

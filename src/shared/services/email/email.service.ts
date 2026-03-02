@@ -3,11 +3,18 @@ import { emailConfig, getEmailProvider } from "../../../config/email";
 import { logger } from "../../../config/logger";
 import { getTransporter, logGmailAuthHint } from "./smtpTransport";
 import { buildOtpEmail, type OtpEmailPurpose } from "./templates/otpEmail";
+import { buildInviteAthleteEmail } from "./templates/inviteAthlete";
 
 type SendOtpEmailParams = {
   to: string;
   code: string;
   purpose: OtpEmailPurpose;
+};
+
+type SendInviteAthleteEmailParams = {
+  to: string;
+  inviteUrl: string;
+  invitedByName?: string | null;
 };
 
 export type EmailSendResult = "sent" | "logged";
@@ -59,6 +66,43 @@ export async function sendOtpEmail({
     logger.warn(
       { provider, to, purpose },
       "Email provider is log in non-development environment; OTP not sent",
+    );
+  }
+}
+
+export async function sendInviteAthleteEmail({
+  to,
+  inviteUrl,
+  invitedByName,
+}: SendInviteAthleteEmailParams): Promise<void> {
+  const { subject, text, html } = buildInviteAthleteEmail({
+    inviteUrl,
+    invitedByName,
+  });
+  const provider = getEmailProvider();
+
+  if (provider === "smtp") {
+    try {
+      await getTransporter().sendMail({
+        from: emailConfig.from,
+        to,
+        subject,
+        text,
+        html,
+      });
+    } catch (err) {
+      logGmailAuthHint(err);
+      throw err;
+    }
+    return;
+  }
+
+  logEmailInDev("invite_athlete", to, subject, { inviteUrl });
+
+  if (env.NODE_ENV !== "development") {
+    logger.warn(
+      { provider, to },
+      "Email provider is log in non-development environment; invite email not sent",
     );
   }
 }

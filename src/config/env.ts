@@ -46,6 +46,7 @@ const envSchema = z.object({
       );
     }),
   SWAGGER_PASSWORD: z.string().optional().default(""),
+  APP_WEB_URL: z.string().default("http://localhost:3000"),
 });
 
 export const env = envSchema.parse(process.env);

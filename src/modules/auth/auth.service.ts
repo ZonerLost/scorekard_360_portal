@@ -289,3 +289,59 @@ export async function resetPassword(
 
   return { changed: true };
 }
+
+export async function acceptInvite(token: string, password: string) {
+  const tokenHash = sha256(String(token || ""));
+
+  const athlete: any = await AthleteUserModel.findOne({
+    "athlete.invited.isInvited": true,
+    "athlete.invited.inviteTokenHash": tokenHash,
+  });
+
+  if (!athlete) {
+    throw new AppError("Invalid invite token", 400, "INVALID_CODE");
+  }
+
+  const expiresAt = athlete?.athlete?.invited?.inviteExpiresAt;
+  if (!expiresAt || new Date(expiresAt).getTime() < Date.now()) {
+    throw new AppError("Invite token expired", 400, "TOKEN_EXPIRED");
+  }
+
+  if (!athlete.isActive) {
+    throw new AppError("Account is disabled", 403, "FORBIDDEN");
+  }
+  if (athlete.suspendedAt) {
+    throw new AppError("Account is suspended", 403, "FORBIDDEN");
+  }
+
+  athlete.passwordHash = await hashPassword(password);
+  athlete.isEmailVerified = true;
+
+  athlete.athlete = athlete.athlete || {};
+  athlete.athlete.invited = athlete.athlete.invited || {};
+  athlete.athlete.invited.isInvited = false;
+  athlete.athlete.invited.inviteTokenHash = null;
+  athlete.athlete.invited.inviteExpiresAt = null;
+
+  const payload = {
+    sub: String(athlete._id),
+    email: athlete.email,
+    role: athlete.role as Role,
+  };
+
+  const accessToken = signAccessToken(payload);
+  const refreshToken = signRefreshToken(payload);
+
+  athlete.refreshTokenHash = sha256(refreshToken);
+  await athlete.save();
+
+  return {
+    user: {
+      id: String(athlete._id),
+      email: athlete.email,
+      role: athlete.role as Role,
+      isEmailVerified: athlete.isEmailVerified,
+    },
+    tokens: { accessToken, refreshToken },
+  };
+}

@@ -7,7 +7,9 @@ import {
   isS3Key,
   resolveMediaUrl,
 } from "../../shared/utils/media";
+import { randomToken, sha256 } from "../../shared/utils/crypto";
 import { deleteObject } from "../../shared/utils/s3";
+import { sendInviteAthleteEmail } from "../../shared/services/email/email.service";
 import {
   AthleteUserModel,
   ParentUserModel,
@@ -163,6 +165,13 @@ function requireOwnedS3Key(
     );
   }
   return normalized;
+}
+
+function buildInviteUrl(token: string) {
+  const base = String(env.APP_WEB_URL || "http://localhost:3000")
+    .trim()
+    .replace(/\/+$/, "");
+  return `${base}/accept-invite?token=${encodeURIComponent(token)}`;
 }
 
 async function cleanupOldOwnedKey(params: {
@@ -592,20 +601,76 @@ export async function inviteAthlete(parentId: string, dto: InviteAthleteDTO) {
   const email = String(dto.email || "")
     .trim()
     .toLowerCase();
-  const existing = await UserModel.findOne({ email }).lean();
+
+  const existing = await UserModel.findOne({ email });
+
+  let athlete: any = null;
   if (existing) {
-    throw new AppError("User already exists with this email", 409, "CONFLICT");
+    const isPendingInvite =
+      existing.role === "athlete" &&
+      !existing.passwordHash &&
+      !!(existing as any)?.athlete?.invited?.isInvited;
+
+    if (!isPendingInvite) {
+      throw new AppError("User already exists with this email", 409, "CONFLICT");
+    }
+
+    athlete = await AthleteUserModel.findById(existing._id);
+    if (!athlete) {
+      throw new AppError("Invited athlete not found", 404, "NOT_FOUND");
+    }
+  } else {
+    athlete = await AthleteUserModel.create({
+      email,
+      role: "athlete",
+      passwordHash: null,
+      isEmailVerified: false,
+      athlete: {
+        invited: { isInvited: true, invitedByParentId: parent._id },
+      },
+    });
   }
 
-  const athlete = await AthleteUserModel.create({
-    email,
-    role: "athlete",
-    passwordHash: null,
-    isEmailVerified: false,
-    athlete: {
-      invited: { isInvited: true, invitedByParentId: parent._id },
-    },
-  });
+  athlete.athlete = athlete.athlete || {};
+  athlete.athlete.invited = athlete.athlete.invited || {};
+
+  const previousInviteState = {
+    inviteTokenHash: athlete.athlete.invited.inviteTokenHash ?? null,
+    inviteExpiresAt: athlete.athlete.invited.inviteExpiresAt ?? null,
+    invitedAt: athlete.athlete.invited.invitedAt ?? null,
+    invitedByParentId: athlete.athlete.invited.invitedByParentId ?? null,
+    isInvited: athlete.athlete.invited.isInvited ?? false,
+  };
+
+  const token = randomToken(32);
+  const inviteTokenHash = sha256(token);
+  const inviteExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+  athlete.athlete.invited.isInvited = true;
+  athlete.athlete.invited.invitedByParentId = parent._id;
+  athlete.athlete.invited.inviteTokenHash = inviteTokenHash;
+  athlete.athlete.invited.inviteExpiresAt = inviteExpiresAt;
+  athlete.athlete.invited.invitedAt = new Date();
+
+  await athlete.save();
+
+  try {
+    await sendInviteAthleteEmail({
+      to: email,
+      inviteUrl: buildInviteUrl(token),
+      invitedByName: parent.parent?.fullName || parent.displayName || null,
+    });
+  } catch {
+    athlete.athlete.invited.inviteTokenHash = previousInviteState.inviteTokenHash;
+    athlete.athlete.invited.inviteExpiresAt = previousInviteState.inviteExpiresAt;
+    athlete.athlete.invited.invitedAt = previousInviteState.invitedAt;
+    athlete.athlete.invited.invitedByParentId =
+      previousInviteState.invitedByParentId;
+    athlete.athlete.invited.isInvited = previousInviteState.isInvited;
+
+    await athlete.save();
+    throw new AppError("Email delivery failed", 502, "EMAIL_SEND_FAILED");
+  }
 
   return {
     invited: true,

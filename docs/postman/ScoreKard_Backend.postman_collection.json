@@ -299,6 +299,32 @@
           },
           "event": [],
           "response": []
+        },
+        {
+          "name": "Accept Invite",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/accept-invite",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{inviteToken}}\",\n  \"password\": \"Pass12345!\",\n  \"confirmPassword\": \"Pass12345!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [],
+          "response": []
         }
       ]
     },
@@ -808,6 +834,365 @@
               }
             ],
             "url": "{{baseUrl}}/api/profiles/vendor/me",
+            "description": ""
+          },
+          "event": [],
+          "response": []
+        },
+        {
+          "name": "View User Profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/profiles/users/{{userId}}",
+            "description": ""
+          },
+          "event": [],
+          "response": []
+        },
+        {
+          "name": "Parent Update Me",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/profiles/parent/me",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Parent Name\",\n  \"bio\": \"Helping my athlete grow.\",\n  \"cityLocation\": \"Austin, TX\",\n  \"sportInterests\": [\n    \"soccer\",\n    \"basketball\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [],
+          "response": []
+        },
+        {
+          "name": "Parent Linked Athletes",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/profiles/parent/linked-athletes",
+            "description": ""
+          },
+          "event": [],
+          "response": []
+        },
+        {
+          "name": "Parent Remove Linked Athlete",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/profiles/parent/linked-athletes/{{athleteId}}",
+            "description": ""
+          },
+          "event": [],
+          "response": []
+        },
+        {
+          "name": "Parent Search Athletes",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/profiles/parent/athletes/search?q={{searchQuery}}",
+            "description": ""
+          },
+          "event": [],
+          "response": []
+        },
+        {
+          "name": "Parent Update Linked Athlete Profile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/profiles/parent/athletes/{{athleteId}}/profile",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Athlete Name\",\n  \"sport\": \"soccer\",\n  \"position\": \"forward\",\n  \"achievementsText\": \"State finalist\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [],
+          "response": []
+        },
+        {
+          "name": "Parent Update Linked Athlete Privacy",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/profiles/parent/athletes/{{athleteId}}/privacy",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"location\": \"private\",\n  \"positions\": \"public\",\n  \"achievements\": \"public\",\n  \"badges\": \"invite_only\",\n  \"following\": \"public\",\n  \"reviews\": \"public\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [],
+          "response": []
+        },
+        {
+          "name": "Parent Following List",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/profiles/parent/following?page=1&limit=20",
+            "description": ""
+          },
+          "event": [],
+          "response": []
+        },
+        {
+          "name": "Parent Follow Program",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/profiles/parent/following/{{programId}}",
+            "description": ""
+          },
+          "event": [],
+          "response": []
+        },
+        {
+          "name": "Parent Unfollow Program",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/profiles/parent/following/{{programId}}",
+            "description": ""
+          },
+          "event": [],
+          "response": []
+        },
+        {
+          "name": "Athlete Update Me",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/profiles/athlete/me",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Athlete Name\",\n  \"bio\": \"Student athlete profile\",\n  \"sport\": \"soccer\",\n  \"position\": \"midfielder\",\n  \"achievementsText\": \"MVP 2025\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [],
+          "response": []
+        },
+        {
+          "name": "Athlete Linked Parent State",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/profiles/athlete/linked-parent",
+            "description": ""
+          },
+          "event": [],
+          "response": []
+        },
+        {
+          "name": "Athlete Reject Parent",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/profiles/athlete/linked-parent/reject",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"parentId\": \"{{parentId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [],
+          "response": []
+        },
+        {
+          "name": "Athlete Remove Linked Parent",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/profiles/athlete/linked-parent",
+            "description": ""
+          },
+          "event": [],
+          "response": []
+        },
+        {
+          "name": "Athlete Following List",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/profiles/athlete/following?page=1&limit=20",
+            "description": ""
+          },
+          "event": [],
+          "response": []
+        },
+        {
+          "name": "Athlete Follow Program",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/profiles/athlete/following/{{programId}}",
+            "description": ""
+          },
+          "event": [],
+          "response": []
+        },
+        {
+          "name": "Athlete Unfollow Program",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/profiles/athlete/following/{{programId}}",
             "description": ""
           },
           "event": [],

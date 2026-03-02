@@ -50,3 +50,9 @@ export async function resetPassword(req: Request, res: Response) {
   const data = await service.resetPassword(email, code, newPassword);
   return sendSuccess(res, data, "Password changed");
 }
+
+export async function acceptInvite(req: Request, res: Response) {
+  const { token, password } = (req as any).validated.body;
+  const data = await service.acceptInvite(token, password);
+  return sendSuccess(res, data, "Invite accepted");
+}
