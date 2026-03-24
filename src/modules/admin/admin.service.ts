@@ -10,6 +10,7 @@ import {
   UserModel,
 } from "../users/user.model";
 import * as reviewsService from "../reviews/reviews.service";
+import { createNotification } from "../notifications/notifications.service";
 import type { ModerationQueueQuery } from "./admin.types";
 
 const roleSet = new Set<string>(ROLES);
@@ -55,6 +56,16 @@ export async function suspendUser(id: string, reason?: string) {
     suspendedAt: new Date(),
     suspensionReason: reason || "Suspended by admin",
   }, { new: true });
+
+  createNotification({
+    userId: id,
+    type: "account_status",
+    title: "Account suspended",
+    message: reason || "Your account has been suspended by an admin.",
+    entityType: "user",
+    entityId: id,
+  }).catch(() => null);
+
   return { suspended: true };
 }
 
@@ -63,6 +74,16 @@ export async function unsuspendUser(id: string) {
     suspendedAt: null,
     suspensionReason: null,
   }, { new: true });
+
+  createNotification({
+    userId: id,
+    type: "account_status",
+    title: "Account reinstated",
+    message: "Your account suspension has been lifted.",
+    entityType: "user",
+    entityId: id,
+  }).catch(() => null);
+
   return { suspended: false };
 }
 
@@ -105,6 +126,17 @@ export async function verifyParent(
     .lean();
 
   if (!user) throw new AppError("Parent not found", 404, "NOT_FOUND");
+
+  createNotification({
+    userId: id,
+    type: "verification_status",
+    title: "Verification update",
+    message: `Your verification status has been ${status}.`,
+    entityType: "user",
+    entityId: id,
+    meta: { status, notes: notes ?? null },
+  }).catch(() => null);
+
   return { status };
 }
 
@@ -128,6 +160,17 @@ export async function verifyAthlete(
     .lean();
 
   if (!user) throw new AppError("Athlete not found", 404, "NOT_FOUND");
+
+  createNotification({
+    userId: id,
+    type: "verification_status",
+    title: "Verification update",
+    message: `Your verification status has been ${status}.`,
+    entityType: "user",
+    entityId: id,
+    meta: { status, notes: notes ?? null },
+  }).catch(() => null);
+
   return { status };
 }
 

@@ -29,6 +29,7 @@ import type {
   RequestLinkAthleteDTO,
 } from "./onboarding.types";
 import { parseDobAndValidate13Plus } from "./onboarding.utils";
+import { createNotification } from "../notifications/notifications.service";
 
 type LinkRequestStatus = "requested" | "accepted" | "rejected" | "removed";
 
@@ -387,6 +388,15 @@ export async function requestLinkAthlete(
   await parent.save();
   await athlete.save();
 
+  createNotification({
+    userId: String(athlete._id),
+    type: "link_request",
+    title: "New link request",
+    message: "A parent has requested to link with your athlete account.",
+    entityType: "user",
+    entityId: String(parent._id),
+  }).catch(() => null);
+
   return {
     requested: true,
     athleteId: dto.athleteId,
@@ -431,6 +441,15 @@ export async function acceptParentRequest(
 
   await athlete.save();
   await parent.save();
+
+  createNotification({
+    userId: String(parent._id),
+    type: "link_accepted",
+    title: "Link request accepted",
+    message: "Your athlete link request has been accepted.",
+    entityType: "user",
+    entityId: String(athlete._id),
+  }).catch(() => null);
 
   return {
     linked: true,

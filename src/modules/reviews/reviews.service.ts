@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import type { Role } from "../../shared/constants/roles";
 import { AppError } from "../../middlewares/error.middleware";
+import { createNotification } from "../notifications/notifications.service";
 import { resolveMediaUrl } from "../../shared/utils/mediaUrl";
 import Review from "./review.model";
 import type {
@@ -598,6 +599,16 @@ export async function setReviewModerationState(
     await recalculateTargetAggregates(target.targetType, target.targetId);
   }
 
+  createNotification({
+    userId: String(review.authorUserId),
+    type: "review_moderated",
+    title: "Your review has been moderated",
+    message: `Your review has been ${state}.`,
+    entityType: "review",
+    entityId: String(review._id),
+    meta: { state, reason: String(reason || "") },
+  }).catch(() => null);
+
   return review;
 }
 
@@ -629,6 +640,16 @@ export async function createCoachResponse(
   };
 
   await review.save();
+
+  createNotification({
+    userId: String(review.authorUserId),
+    type: "review_response",
+    title: "Response to your review",
+    message: "The program owner has responded to your review.",
+    entityType: "review",
+    entityId: String(review._id),
+  }).catch(() => null);
+
   return review;
 }
 

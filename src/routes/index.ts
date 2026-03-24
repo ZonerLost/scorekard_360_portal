@@ -12,6 +12,7 @@ import { programsRoutes } from "../modules/programs";
 import { providersRoutes } from "../modules/providers";
 import { reviewsRoutes } from "../modules/reviews";
 import { watchlistRoutes } from "../modules/watchlist";
+import { notificationsRoutes } from "../modules/notifications";
 
 const router = Router();
 
@@ -29,5 +30,6 @@ router.use("/programs", programsRoutes);
 router.use("/providers", providersRoutes);
 router.use("/reviews", reviewsRoutes);
 router.use("/watchlist", watchlistRoutes);
+router.use("/notifications", notificationsRoutes);
 
 export default router;
