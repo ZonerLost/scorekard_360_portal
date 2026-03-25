@@ -217,6 +217,82 @@ export const AthleteUserModel =
 
 /**
  * ===========================
+ * Coach discriminator
+ * ===========================
+ */
+const CoachSchema = new Schema({
+  coach: {
+    fullName: { type: String, default: null },
+    gender: { type: String, default: null },
+    cityLocation: { type: String, default: null },
+    photoUrl: { type: String, default: null },
+    bio: { type: String, default: null },
+
+    onboarding: {
+      step: { type: Number, default: 0 },
+      completed: { type: Boolean, default: false },
+    },
+  },
+});
+
+const coachDiscriminatorName = "coach";
+
+export const CoachUserModel =
+  UserModel.discriminators?.[coachDiscriminatorName] ||
+  UserModel.discriminator(coachDiscriminatorName, CoachSchema);
+
+/**
+ * ===========================
+ * Organization discriminator
+ * ===========================
+ */
+const OrganizationSchema = new Schema({
+  organization: {
+    name: { type: String, default: null },
+    cityLocation: { type: String, default: null },
+    photoUrl: { type: String, default: null },
+    bio: { type: String, default: null },
+
+    onboarding: {
+      step: { type: Number, default: 0 },
+      completed: { type: Boolean, default: false },
+    },
+  },
+});
+
+const organizationDiscriminatorName = "organization";
+
+export const OrganizationUserModel =
+  UserModel.discriminators?.[organizationDiscriminatorName] ||
+  UserModel.discriminator(organizationDiscriminatorName, OrganizationSchema);
+
+/**
+ * ===========================
+ * Vendor discriminator
+ * ===========================
+ */
+const VendorSchema = new Schema({
+  vendor: {
+    businessName: { type: String, default: null },
+    cityLocation: { type: String, default: null },
+    photoUrl: { type: String, default: null },
+    bio: { type: String, default: null },
+
+    onboarding: {
+      step: { type: Number, default: 0 },
+      completed: { type: Boolean, default: false },
+    },
+  },
+});
+
+const vendorDiscriminatorName = "vendor";
+
+export const VendorUserModel =
+  UserModel.discriminators?.[vendorDiscriminatorName] ||
+  UserModel.discriminator(vendorDiscriminatorName, VendorSchema);
+
+/**
+ * ===========================
  * Admin discriminator
  * ===========================
  */

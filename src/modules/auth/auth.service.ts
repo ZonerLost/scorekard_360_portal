@@ -2,6 +2,9 @@ import {
   UserModel,
   ParentUserModel,
   AthleteUserModel,
+  CoachUserModel,
+  OrganizationUserModel,
+  VendorUserModel,
 } from "../users/user.model";
 import { AppError } from "../../middlewares/error.middleware";
 import {
@@ -79,6 +82,12 @@ export async function register(
     userDoc = await ParentUserModel.create({ email, passwordHash, role });
   else if (role === "athlete")
     userDoc = await AthleteUserModel.create({ email, passwordHash, role });
+  else if (role === "coach")
+    userDoc = await CoachUserModel.create({ email, passwordHash, role });
+  else if (role === "organization")
+    userDoc = await OrganizationUserModel.create({ email, passwordHash, role });
+  else if (role === "vendor")
+    userDoc = await VendorUserModel.create({ email, passwordHash, role });
   else userDoc = await UserModel.create({ email, passwordHash, role });
 
   const previousOtpState = captureOtpState(userDoc.emailVerification);
