@@ -12,6 +12,8 @@ router.get("/search", c.search);
 
 router.get("/nearby", c.nearby);
 
+router.get("/my", requireAuth, c.listMy); // owner's programs (must be before /:id)
+
 router.get("/:id", c.getPublic);
 
 router.post("/", requireAuth, c.create);

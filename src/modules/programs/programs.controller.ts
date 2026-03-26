@@ -1,13 +1,54 @@
 import type { Request, Response, NextFunction } from "express";
+import mongoose from "mongoose";
 import * as svc from "./programs.service";
 import { sendSuccess } from "../../shared/utils/apiResponse";
 import { getAuthenticatedUser } from "../../middlewares/auth.middleware";
+import { resolveMediaUrl } from "../../shared/utils/mediaUrl";
+import { AppError } from "../../middlewares/error.middleware";
+
+function assertObjectId(id: string | string[]) {
+  if (!mongoose.isValidObjectId(id)) {
+    throw new AppError("Program not found", 404);
+  }
+}
+
+export async function listMy(req: Request, res: Response, next: NextFunction) {
+  try {
+    const user = getAuthenticatedUser(req);
+    const data = await svc.listMyPrograms(user.id, req.query as any);
+    return sendSuccess(res, data);
+  } catch (e) {
+    next(e);
+  }
+}
 
 export async function create(req: Request, res: Response, next: NextFunction) {
   try {
     const user = getAuthenticatedUser(req);
-    const doc = await svc.createProgram(user.id, req.body);
-    return sendSuccess(res, { id: String(doc._id) }, "Program created");
+    const doc: any = await svc.createProgram(user.id, req.body);
+    const coverKey =
+      String(doc.coverKey || doc.heroImageKey || "").trim() || null;
+    return sendSuccess(
+      res,
+      {
+        id: String(doc._id),
+        name: doc.name,
+        type: doc.type,
+        programType: doc.programType,
+        sports: doc.sports || [],
+        sport: doc.sport || "",
+        ageGroups: doc.ageGroups || [],
+        status: doc.status,
+        city: doc.city || "",
+        state: doc.state || "",
+        thumbnailUrl: resolveMediaUrl(coverKey),
+        bannerUrl: resolveMediaUrl(coverKey),
+        coverKey,
+        createdAt: doc.createdAt,
+      },
+      "Program created",
+      201,
+    );
   } catch (e) {
     next(e);
   }
@@ -15,6 +56,7 @@ export async function create(req: Request, res: Response, next: NextFunction) {
 
 export async function update(req: Request, res: Response, next: NextFunction) {
   try {
+    assertObjectId(req.params.id);
     const user = getAuthenticatedUser(req);
     const doc = await svc.updateProgram(
       user.id,
@@ -30,6 +72,7 @@ export async function update(req: Request, res: Response, next: NextFunction) {
 
 export async function publish(req: Request, res: Response, next: NextFunction) {
   try {
+    assertObjectId(req.params.id);
     const user = getAuthenticatedUser(req);
     const doc = await svc.publishProgram(
       user.id,
@@ -52,6 +95,7 @@ export async function unpublish(
   next: NextFunction,
 ) {
   try {
+    assertObjectId(req.params.id);
     const user = getAuthenticatedUser(req);
     const doc = await svc.unpublishProgram(
       user.id,
@@ -74,6 +118,7 @@ export async function getPublic(
   next: NextFunction,
 ) {
   try {
+    assertObjectId(req.params.id);
     const data = await svc.getProgramPublic(String(req.params.id));
     return sendSuccess(res, data);
   } catch (e) {
@@ -106,6 +151,7 @@ export async function nearby(req: Request, res: Response, next: NextFunction) {
 
 export async function follow(req: Request, res: Response, next: NextFunction) {
   try {
+    assertObjectId(req.params.id);
     const data = await svc.followProgram(String(req.params.id));
     return sendSuccess(res, data, "Followed");
   } catch (e) {
@@ -119,6 +165,7 @@ export async function unfollow(
   next: NextFunction,
 ) {
   try {
+    assertObjectId(req.params.id);
     const data = await svc.unfollowProgram(String(req.params.id));
     return sendSuccess(res, data, "Unfollowed");
   } catch (e) {

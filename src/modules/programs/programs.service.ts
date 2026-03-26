@@ -187,6 +187,36 @@ function summarizePricing(
   };
 }
 
+export async function listMyPrograms(
+  ownerId: string,
+  query: { page?: number; limit?: number; status?: string },
+) {
+  const page = Math.max(1, Number(query.page || 1));
+  const limit = Math.min(50, Math.max(1, Number(query.limit || 10)));
+  const skip = (page - 1) * limit;
+
+  const filter: any = { ownerId: new mongoose.Types.ObjectId(ownerId) };
+  if (query.status && ["draft", "published"].includes(query.status)) {
+    filter.status = query.status;
+  }
+
+  const [items, total] = await Promise.all([
+    Program.find(filter)
+      .sort({ updatedAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    Program.countDocuments(filter),
+  ]);
+
+  return {
+    page,
+    limit,
+    total,
+    items: items.map((item: any) => mapProgramCard(item)),
+  };
+}
+
 export async function createProgram(ownerId: string, dto: CreateProgramDTO) {
   if (!dto.name) {
     throw new AppError("name is required", 422);
