@@ -149,6 +149,98 @@
 
 /**
  * @openapi
+ * /programs/my:
+ *   get:
+ *     tags: [Programs]
+ *     summary: List my programs (owner)
+ *     description: Returns paginated list of programs owned by the authenticated user (all statuses).
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           default: 1
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           default: 10
+ *           maximum: 50
+ *       - in: query
+ *         name: status
+ *         schema:
+ *           type: string
+ *           enum: [draft, published]
+ *         description: Filter by program status
+ *     responses:
+ *       200:
+ *         description: Success
+ *         content:
+ *           application/json:
+ *             schema:
+ *               allOf:
+ *                 - $ref: "#/components/schemas/ApiSuccess"
+ *                 - type: object
+ *                   properties:
+ *                     data:
+ *                       type: object
+ *                       properties:
+ *                         page:
+ *                           type: integer
+ *                         limit:
+ *                           type: integer
+ *                         total:
+ *                           type: integer
+ *                         items:
+ *                           type: array
+ *                           items:
+ *                             type: object
+ *                             properties:
+ *                               id:
+ *                                 type: string
+ *                               name:
+ *                                 type: string
+ *                               type:
+ *                                 type: string
+ *                               sports:
+ *                                 type: array
+ *                                 items:
+ *                                   type: string
+ *                               ageGroups:
+ *                                 type: array
+ *                                 items:
+ *                                   type: string
+ *                               city:
+ *                                 type: string
+ *                               state:
+ *                                 type: string
+ *                               ratingAvg:
+ *                                 type: number
+ *                               ratingCount:
+ *                                 type: integer
+ *                               followersCount:
+ *                                 type: integer
+ *                               cover:
+ *                                 type: object
+ *                                 properties:
+ *                                   key:
+ *                                     type: string
+ *                                     nullable: true
+ *                                   url:
+ *                                     type: string
+ *                                     nullable: true
+ *       401:
+ *         description: Unauthorized
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
+ */
+
+/**
+ * @openapi
  * /programs/{id}:
  *   get:
  *     tags: [Programs]
