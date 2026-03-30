@@ -34,6 +34,9 @@ export type CreateProgramDTO = {
   phone?: string;
   verified?: boolean;
 
+  // Allow creating as published in one call
+  status?: "draft" | "published";
+
   headCoach?: {
     name: string;
     photoKey?: string | null;

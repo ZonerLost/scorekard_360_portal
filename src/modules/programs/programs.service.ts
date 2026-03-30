@@ -265,6 +265,7 @@ export async function createProgram(ownerId: string, dto: CreateProgramDTO) {
     supportEmail: email,
 
     verified: !!dto.verified,
+    status: dto.status === "published" ? "published" : "draft",
     ratingAgg: {
       overallAvg: 0,
       totalReviews: 0,
@@ -513,6 +514,10 @@ export async function nearbyPrograms(
   radiusKm = 25,
   limit = 10,
 ) {
+  if (!Number.isFinite(lng) || !Number.isFinite(lat)) {
+    return [];
+  }
+
   const filter: any = { status: "published" };
   filter.location = {
     $near: {

@@ -10,15 +10,25 @@ export function parsePaging(q: SearchProgramsQuery) {
 export function buildSearchFilter(q: SearchProgramsQuery) {
   const filter: any = { status: "published" };
 
+  // Collect multi-field OR conditions as $and clauses so they don't collide
+  const andClauses: any[] = [];
+
   const type = q.type || q.programType;
   if (type) {
-    filter.type = String(type).trim();
-    filter.programType = String(type).trim();
+    const t = String(type).trim();
+    // type OR programType must match (not both AND)
+    andClauses.push({ $or: [{ type: t }, { programType: t }] });
   }
 
   if (q.sport) {
     const sport = String(q.sport).trim();
-    filter.$or = [{ sports: sport }, { sport }];
+    andClauses.push({ $or: [{ sports: sport }, { sport }] });
+  }
+
+  if (andClauses.length === 1) {
+    Object.assign(filter, andClauses[0]);
+  } else if (andClauses.length > 1) {
+    filter.$and = andClauses;
   }
 
   if (q.ageGroup) filter.ageGroups = String(q.ageGroup).trim();
