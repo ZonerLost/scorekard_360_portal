@@ -78,10 +78,21 @@ function normalizeSports(dto: { sports?: string[]; sport?: string }) {
 function normalizeCoverKey(dto: {
   coverKey?: string | null;
   heroImageKey?: string | null;
+  coverImageKey?: string | null;
+  thumbnailKey?: string | null;
 }) {
-  const value = dto.coverKey ?? dto.heroImageKey ?? null;
-  const normalized = String(value || "").trim();
-  return normalized || null;
+  // Priority: coverKey → heroImageKey → coverImageKey → thumbnailKey
+  const candidates = [
+    dto.coverKey,
+    dto.heroImageKey,
+    dto.coverImageKey,
+    dto.thumbnailKey,
+  ];
+  for (const candidate of candidates) {
+    const v = String(candidate ?? "").trim();
+    if (v) return v;
+  }
+  return null;
 }
 
 function normalizePostcode(dto: { postcode?: string; postalCode?: string }) {
@@ -340,7 +351,12 @@ export async function updateProgram(
     program.location = { type: "Point", coordinates: [lng, lat] };
   }
 
-  if (dto.coverKey !== undefined || dto.heroImageKey !== undefined) {
+  if (
+    dto.coverKey !== undefined ||
+    dto.heroImageKey !== undefined ||
+    dto.coverImageKey !== undefined ||
+    dto.thumbnailKey !== undefined
+  ) {
     const coverKey = normalizeCoverKey(dto);
     program.coverKey = coverKey;
     program.heroImageKey = coverKey;

@@ -5,6 +5,7 @@ import { sendSuccess } from "../../shared/utils/apiResponse";
 import { getAuthenticatedUser } from "../../middlewares/auth.middleware";
 import { resolveMediaUrl } from "../../shared/utils/mediaUrl";
 import { AppError } from "../../middlewares/error.middleware";
+import { logger } from "../../config/logger";
 
 function assertObjectId(id: string | string[]) {
   if (!mongoose.isValidObjectId(id)) {
@@ -25,9 +26,40 @@ export async function listMy(req: Request, res: Response, next: NextFunction) {
 export async function create(req: Request, res: Response, next: NextFunction) {
   try {
     const user = getAuthenticatedUser(req);
+
+    // Dev logging — compare what arrived vs what was saved
+    if (process.env.NODE_ENV !== "production") {
+      logger.debug(
+        {
+          body_coverKey: req.body.coverKey,
+          body_heroImageKey: req.body.heroImageKey,
+          body_coverImageKey: req.body.coverImageKey,
+          body_thumbnailKey: req.body.thumbnailKey,
+          body_status: req.body.status,
+          body_sports: req.body.sports,
+          body_sport: req.body.sport,
+        },
+        "[programs.create] incoming body media fields",
+      );
+    }
+
     const doc: any = await svc.createProgram(user.id, req.body);
+
+    if (process.env.NODE_ENV !== "production") {
+      logger.debug(
+        {
+          doc_coverKey: doc.coverKey,
+          doc_heroImageKey: doc.heroImageKey,
+          doc_status: doc.status,
+          doc_sports: doc.sports,
+        },
+        "[programs.create] saved document media fields",
+      );
+    }
+
     const coverKey =
       String(doc.coverKey || doc.heroImageKey || "").trim() || null;
+    const resolvedUrl = resolveMediaUrl(coverKey);
     return sendSuccess(
       res,
       {
@@ -41,9 +73,12 @@ export async function create(req: Request, res: Response, next: NextFunction) {
         status: doc.status,
         city: doc.city || "",
         state: doc.state || "",
-        thumbnailUrl: resolveMediaUrl(coverKey),
-        bannerUrl: resolveMediaUrl(coverKey),
         coverKey,
+        thumbnailUrl: resolvedUrl,
+        coverImageUrl: resolvedUrl,
+        bannerUrl: resolvedUrl,
+        cover: { key: coverKey, url: resolvedUrl },
+        thumbnail: { key: coverKey, url: resolvedUrl },
         createdAt: doc.createdAt,
       },
       "Program created",

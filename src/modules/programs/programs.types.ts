@@ -12,10 +12,12 @@ export type CreateProgramDTO = {
   email?: string;
   postcode?: string;
 
-  // Backward-compatible fields
+  // Backward-compatible / frontend variant fields
   programType?: ProgramType;
   sport?: string;
-  heroImageKey?: string | null;
+  heroImageKey?: string | null;   // alias for coverKey
+  coverImageKey?: string | null;  // frontend variant (S3 key)
+  thumbnailKey?: string | null;   // frontend variant (S3 key)
   supportEmail?: string;
   postalCode?: string;
 
