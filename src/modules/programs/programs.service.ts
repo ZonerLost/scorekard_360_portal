@@ -141,6 +141,8 @@ function mapProgramCard(program: ProgramDocLike) {
       key: coverKey,
       url: resolveMediaUrl(coverKey),
     },
+    thumbnailUrl: resolveMediaUrl(coverKey),
+    coverImageUrl: resolveMediaUrl(coverKey),
   };
 }
 
@@ -437,6 +439,8 @@ export async function getProgramPublic(programId: string) {
       key: coverKey,
       url: resolveMediaUrl(coverKey),
     },
+    thumbnailUrl: resolveMediaUrl(coverKey),
+    coverImageUrl: resolveMediaUrl(coverKey),
 
     mediaKeys: program.mediaKeys || [],
 

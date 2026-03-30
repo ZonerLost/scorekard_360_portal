@@ -222,6 +222,12 @@
  *                                 type: integer
  *                               followersCount:
  *                                 type: integer
+ *                               thumbnailUrl:
+ *                                 type: string
+ *                                 description: Resolved S3 URL for thumbnail
+ *                               coverImageUrl:
+ *                                 type: string
+ *                                 description: Resolved S3 URL for cover image
  *                               cover:
  *                                 type: object
  *                                 properties:

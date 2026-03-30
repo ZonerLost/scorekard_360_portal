@@ -9,6 +9,7 @@ import { requireRole } from "../../middlewares/rbac.middleware";
 import onboardingRoutes from "../onboarding/onboarding.routes";
 import parentRoutes from "./parent/parent.routes";
 import athleteRoutes from "./athlete/athlete.routes";
+import coachRoutes from "./coach/coach.routes";
 import * as profileViewController from "./view/profile.view.controller";
 import { viewUserProfileSchema } from "./view/profile.view.validators";
 import { sendSuccess } from "../../shared/utils/apiResponse";
@@ -20,6 +21,9 @@ router.use("/", onboardingRoutes);
 router.use("/parent", parentRoutes);
 router.use("/athlete", athleteRoutes);
 
+// Coach profile (full implementation)
+router.use("/coach", coachRoutes);
+
 router.get(
   "/users/:id",
   requireAuth,
@@ -27,7 +31,7 @@ router.get(
   profileViewController.getUserProfile,
 );
 
-function roleMeHandler(expectedRole: "coach" | "organization" | "vendor") {
+function roleMeHandler(expectedRole: "organization" | "vendor") {
   return (req: Request, res: Response) => {
     const user = getAuthenticatedUser(req);
     return sendSuccess(
@@ -41,8 +45,6 @@ function roleMeHandler(expectedRole: "coach" | "organization" | "vendor") {
     );
   };
 }
-
-router.get("/coach/me", requireAuth, requireRole("coach"), roleMeHandler("coach"));
 
 router.get(
   "/organization/me",

@@ -228,6 +228,13 @@ const CoachSchema = new Schema({
     photoUrl: { type: String, default: null },
     bio: { type: String, default: null },
 
+    sports: { type: [String], default: [] },
+    specializations: { type: [String], default: [] },
+    experienceYears: { type: Number, default: 0 },
+    certifications: { type: [String], default: [] },
+    currentTeams: { type: [String], default: [] },
+    achievements: { type: [String], default: [] },
+
     onboarding: {
       step: { type: Number, default: 0 },
       completed: { type: Boolean, default: false },
