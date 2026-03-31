@@ -59,7 +59,7 @@ export async function create(req: Request, res: Response, next: NextFunction) {
 
     const coverKey =
       String(doc.coverKey || doc.heroImageKey || "").trim() || null;
-    const resolvedUrl = resolveMediaUrl(coverKey);
+    const resolvedUrl = await resolveMediaUrl(coverKey);
     return sendSuccess(
       res,
       {

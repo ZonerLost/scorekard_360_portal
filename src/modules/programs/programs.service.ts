@@ -120,7 +120,7 @@ function normalizeRatingAgg(program: ProgramDocLike) {
   };
 }
 
-function mapProgramCard(program: ProgramDocLike) {
+async function mapProgramCard(program: ProgramDocLike) {
   const type = String(program.type || program.programType || "").trim();
   const sports = dedupeStrings([
     ...(Array.isArray(program.sports) ? program.sports : []),
@@ -129,6 +129,7 @@ function mapProgramCard(program: ProgramDocLike) {
   const coverKey =
     String(program.coverKey || program.heroImageKey || "").trim() || null;
   const ratingAgg = normalizeRatingAgg(program);
+  const coverUrl = await resolveMediaUrl(coverKey);
 
   return {
     id: String(program._id),
@@ -148,12 +149,9 @@ function mapProgramCard(program: ProgramDocLike) {
     ratingCount: ratingAgg.totalReviews,
     ratingAgg,
     followersCount: program.followersCount || 0,
-    cover: {
-      key: coverKey,
-      url: resolveMediaUrl(coverKey),
-    },
-    thumbnailUrl: resolveMediaUrl(coverKey),
-    coverImageUrl: resolveMediaUrl(coverKey),
+    cover: { key: coverKey, url: coverUrl },
+    thumbnailUrl: coverUrl,
+    coverImageUrl: coverUrl,
   };
 }
 
@@ -226,7 +224,7 @@ export async function listMyPrograms(
     page,
     limit,
     total,
-    items: items.map((item: any) => mapProgramCard(item)),
+    items: await Promise.all(items.map((item: any) => mapProgramCard(item))),
   };
 }
 
@@ -423,6 +421,35 @@ export async function getProgramPublic(programId: string) {
   const email = String(program.email || program.supportEmail || "").trim();
   const ratingAgg = normalizeRatingAgg(program);
 
+  const coverUrl = await resolveMediaUrl(coverKey);
+
+  const coachPhotoUrl = program.headCoach
+    ? await resolveMediaUrl(program.headCoach.photoKey)
+    : "";
+
+  const facilityMedia = await Promise.all(
+    (program.facilityMedia || []).map(async (item: any) => ({
+      type: item.type,
+      key: item.key,
+      url: await resolveMediaUrl(item.key),
+      caption: item.caption || "",
+    })),
+  );
+
+  const media = await Promise.all(
+    (program.media || []).map(async (item: any) => ({
+      ...item,
+      url: await resolveMediaUrl(item.key),
+    })),
+  );
+
+  const schedule = await Promise.all(
+    (program.schedule || []).map(async (s: any) => ({
+      ...s,
+      posterUrl: await resolveMediaUrl(s.posterKey),
+    })),
+  );
+
   return {
     id: String(program._id),
     name: program.name,
@@ -452,12 +479,9 @@ export async function getProgramPublic(programId: string) {
     ratingCount: ratingAgg.totalReviews,
     followersCount: program.followersCount || 0,
 
-    cover: {
-      key: coverKey,
-      url: resolveMediaUrl(coverKey),
-    },
-    thumbnailUrl: resolveMediaUrl(coverKey),
-    coverImageUrl: resolveMediaUrl(coverKey),
+    cover: { key: coverKey, url: coverUrl },
+    thumbnailUrl: coverUrl,
+    coverImageUrl: coverUrl,
 
     mediaKeys: program.mediaKeys || [],
 
@@ -470,26 +494,14 @@ export async function getProgramPublic(programId: string) {
           ...program.headCoach,
           photo: {
             key: program.headCoach.photoKey || null,
-            url: resolveMediaUrl(program.headCoach.photoKey),
+            url: coachPhotoUrl,
           },
         }
       : null,
 
-    facilityMedia: (program.facilityMedia || []).map((item: any) => ({
-      type: item.type,
-      key: item.key,
-      url: resolveMediaUrl(item.key),
-      caption: item.caption || "",
-    })),
-
-    media: (program.media || []).map((item: any) => ({
-      ...item,
-      url: resolveMediaUrl(item.key),
-    })),
-    schedule: (program.schedule || []).map((schedule: any) => ({
-      ...schedule,
-      posterUrl: resolveMediaUrl(schedule.posterKey),
-    })),
+    facilityMedia,
+    media,
+    schedule,
     pricing: program.pricing || [],
     priceSummary: summarizePricing(program.pricing || []),
     faqs: program.faqs || [],
@@ -520,7 +532,7 @@ export async function searchPrograms(q: SearchProgramsQuery) {
     page,
     limit,
     total,
-    items: items.map((item: any) => mapProgramCard(item)),
+    items: await Promise.all(items.map((item: any) => mapProgramCard(item))),
   };
 }
 
@@ -543,7 +555,7 @@ export async function nearbyPrograms(
   };
 
   const items = await Program.find(filter).limit(limit).lean();
-  return items.map((item: any) => mapProgramCard(item));
+  return Promise.all(items.map((item: any) => mapProgramCard(item)));
 }
 
 export async function followProgram(programId: string) {
@@ -604,47 +616,54 @@ export async function comparePrograms(
   const fromLat = Number(viewerLocation?.lat);
   const fromLng = Number(viewerLocation?.lng);
 
-  return orderedPrograms.map((program: any) => {
-    const type = String(program.type || program.programType || "").trim();
-    const sports = dedupeStrings([...(program.sports || []), program.sport]);
-    const coverKey =
-      String(program.coverKey || program.heroImageKey || "").trim() || null;
-    const ratingAgg = normalizeRatingAgg(program);
+  return Promise.all(
+    orderedPrograms.map(async (program: any) => {
+      const type = String(program.type || program.programType || "").trim();
+      const sports = dedupeStrings([...(program.sports || []), program.sport]);
+      const coverKey =
+        String(program.coverKey || program.heroImageKey || "").trim() || null;
+      const ratingAgg = normalizeRatingAgg(program);
+      const coverUrl = await resolveMediaUrl(coverKey);
 
-    let distanceKm: number | null = null;
-    if (hasLocation && Array.isArray(program.location?.coordinates)) {
-      const [toLng, toLat] = program.location.coordinates;
-      if (Number.isFinite(toLat) && Number.isFinite(toLng)) {
-        distanceKm = computeHaversineDistanceKm(fromLat, fromLng, toLat, toLng);
+      let distanceKm: number | null = null;
+      if (hasLocation && Array.isArray(program.location?.coordinates)) {
+        const [toLng, toLat] = program.location.coordinates;
+        if (Number.isFinite(toLat) && Number.isFinite(toLng)) {
+          distanceKm = computeHaversineDistanceKm(
+            fromLat,
+            fromLng,
+            toLat,
+            toLng,
+          );
+        }
       }
-    }
 
-    return {
-      id: String(program._id),
-      name: program.name,
-      type,
-      typeLabel: type,
-      sports,
-      sportLabel: sports[0] || "",
-      ageGroups: program.ageGroups || [],
-      ageGroupLabel: (program.ageGroups || []).join(", "),
-      city: program.city || "",
-      state: program.state || "",
-      distanceKm,
-      cover: {
-        key: coverKey,
-        url: resolveMediaUrl(coverKey),
-      },
-      pricing: program.pricing || [],
-      priceSummary: summarizePricing(program.pricing || []),
-      ratingAgg,
-      overallRating: ratingAgg.overallAvg,
-      totalReviews: ratingAgg.totalReviews,
-      categoryAverages: ratingAgg.categoryAverages,
-      contact: {
-        phone: program.phone || "",
-        email: String(program.email || program.supportEmail || ""),
-      },
-    };
-  });
+      return {
+        id: String(program._id),
+        name: program.name,
+        type,
+        typeLabel: type,
+        sports,
+        sportLabel: sports[0] || "",
+        ageGroups: program.ageGroups || [],
+        ageGroupLabel: (program.ageGroups || []).join(", "),
+        city: program.city || "",
+        state: program.state || "",
+        distanceKm,
+        cover: { key: coverKey, url: coverUrl },
+        thumbnailUrl: coverUrl,
+        coverImageUrl: coverUrl,
+        pricing: program.pricing || [],
+        priceSummary: summarizePricing(program.pricing || []),
+        ratingAgg,
+        overallRating: ratingAgg.overallAvg,
+        totalReviews: ratingAgg.totalReviews,
+        categoryAverages: ratingAgg.categoryAverages,
+        contact: {
+          phone: program.phone || "",
+          email: String(program.email || program.supportEmail || ""),
+        },
+      };
+    }),
+  );
 }

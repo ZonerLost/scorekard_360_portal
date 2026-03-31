@@ -54,11 +54,12 @@ async function cleanupOldPhoto(
   }
 }
 
-function formatProfile(doc: CoachDoc) {
+async function formatProfile(doc: CoachDoc) {
   const coach = doc.coach || {};
   const photoKey = String(coach.photoUrl || "").trim() || null;
   const step = coach.onboarding?.step ?? 0;
   const completed = !!coach.onboarding?.completed;
+  const photoUrl = photoKey ? await resolveMediaUrl(photoKey) : "";
 
   return {
     id: String(doc._id),
@@ -68,11 +69,8 @@ function formatProfile(doc: CoachDoc) {
     gender: coach.gender ?? null,
     cityLocation: coach.cityLocation ?? null,
     bio: coach.bio ?? null,
-    photo: {
-      key: photoKey,
-      url: photoKey ? resolveMediaUrl(photoKey) : "",
-    },
-    photoUrl: photoKey ? resolveMediaUrl(photoKey) : "",
+    photo: { key: photoKey, url: photoUrl },
+    photoUrl,
     sports: (coach as any).sports ?? [],
     specializations: (coach as any).specializations ?? [],
     experienceYears: (coach as any).experienceYears ?? 0,
