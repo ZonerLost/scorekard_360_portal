@@ -18,8 +18,8 @@ export const s3 = new S3Client({
 export function buildPublicUrl(key: string) {
   const base = (env.AWS_S3_PUBLIC_BASE_URL || "").trim();
   if (base) return `${base.replace(/\/$/, "")}/${key}`;
-  // If bucket is private, public url won't work. Use presigned GET instead.
-  return `s3://${env.AWS_S3_BUCKET}/${key}`;
+  // Standard S3 HTTPS URL — works for public buckets / CloudFront-backed buckets
+  return `https://${env.AWS_S3_BUCKET}.s3.${env.AWS_REGION}.amazonaws.com/${key}`;
 }
 
 export async function presignPutObject(params: {
