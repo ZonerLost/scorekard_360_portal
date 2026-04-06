@@ -11,6 +11,7 @@ router.post("/bootstrap", c.bootstrap);
 router.use("/sponsors", sponsorsAdminRoutes);
 
 router.get("/users", requireAuth, requireRole("admin"), c.listUsers);
+router.get("/users/:id", requireAuth, requireRole("admin"), c.getUser);
 
 router.patch(
   "/users/:id/suspend",

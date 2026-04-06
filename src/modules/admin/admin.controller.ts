@@ -3,9 +3,11 @@ import { getAuthenticatedUser } from "../../middlewares/auth.middleware";
 import { sendSuccess } from "../../shared/utils/apiResponse";
 import * as adminService from "./admin.service";
 import type {
+  AdminUsersQuery,
   ChangeUserRoleDTO,
   ModerationQueueQuery,
 } from "./admin.types";
+import { ROLES } from "../../shared/constants/roles";
 
 function parsePositiveNumber(value: unknown): number | undefined {
   if (value === undefined || value === null || value === "") {
@@ -18,6 +20,38 @@ function parsePositiveNumber(value: unknown): number | undefined {
   }
 
   return parsed;
+}
+
+function parseUsersQuery(req: Request): AdminUsersQuery {
+  const roleRaw = String(req.query.role || "").trim().toLowerCase();
+  const statusRaw = String(req.query.status || "").trim().toLowerCase();
+  const documentRaw = String(req.query.document || "").trim().toLowerCase();
+  const q = String(req.query.q || "").trim();
+
+  const role = ROLES.includes(roleRaw as (typeof ROLES)[number])
+    ? (roleRaw as AdminUsersQuery["role"])
+    : undefined;
+
+  const status = (["active", "inactive"] as const).includes(
+    statusRaw as AdminUsersQuery["status"],
+  )
+    ? (statusRaw as AdminUsersQuery["status"])
+    : undefined;
+
+  const document = (["approved", "rejected", "pending"] as const).includes(
+    documentRaw as AdminUsersQuery["document"],
+  )
+    ? (documentRaw as AdminUsersQuery["document"])
+    : undefined;
+
+  return {
+    page: parsePositiveNumber(req.query.page),
+    limit: parsePositiveNumber(req.query.limit),
+    q: q || undefined,
+    role,
+    status,
+    document,
+  };
 }
 
 function parseModerationQueueQuery(req: Request): ModerationQueueQuery {
@@ -42,9 +76,13 @@ export async function bootstrap(req: Request, res: Response) {
 }
 
 export async function listUsers(req: Request, res: Response) {
-  const page = Number(req.query.page || 1);
-  const limit = Number(req.query.limit || 20);
-  const data = await adminService.listUsers(page, limit);
+  const query = parseUsersQuery(req);
+  const data = await adminService.listUsers(query);
+  return sendSuccess(res, data, "OK");
+}
+
+export async function getUser(req: Request, res: Response) {
+  const data = await adminService.getUserDetails(String(req.params.id));
   return sendSuccess(res, data, "OK");
 }
 

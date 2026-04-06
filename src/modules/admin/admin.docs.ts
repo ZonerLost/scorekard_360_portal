@@ -58,6 +58,25 @@
  *         name: limit
  *         schema:
  *           type: integer
+ *       - in: query
+ *         name: q
+ *         schema:
+ *           type: string
+ *       - in: query
+ *         name: role
+ *         schema:
+ *           type: string
+ *           enum: [parent, athlete, coach, organization, vendor, admin]
+ *       - in: query
+ *         name: status
+ *         schema:
+ *           type: string
+ *           enum: [active, inactive]
+ *       - in: query
+ *         name: document
+ *         schema:
+ *           type: string
+ *           enum: [approved, rejected, pending]
  *     responses:
  *       200:
  *         description: Success
@@ -67,6 +86,41 @@
  *               $ref: "#/components/schemas/ApiSuccess"
  *       401:
  *         description: Unauthorized
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
+ */
+
+/**
+ * @openapi
+ * /admin/users/{id}:
+ *   get:
+ *     tags: [Admin]
+ *     summary: Get user details for admin
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Success
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiSuccess"
+ *       401:
+ *         description: Unauthorized
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
+ *       404:
+ *         description: Not found
  *         content:
  *           application/json:
  *             schema:
