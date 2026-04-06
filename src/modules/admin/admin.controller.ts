@@ -3,6 +3,7 @@ import { getAuthenticatedUser } from "../../middlewares/auth.middleware";
 import { sendSuccess } from "../../shared/utils/apiResponse";
 import * as adminService from "./admin.service";
 import type {
+  AdminCoachesQuery,
   AdminProgramOwnersQuery,
   AdminProgramReviewsQuery,
   AdminUsersQuery,
@@ -82,6 +83,32 @@ function parseProgramOwnersQuery(req: Request): AdminProgramOwnersQuery {
   };
 }
 
+function parseCoachesQuery(req: Request): AdminCoachesQuery {
+  const statusRaw = String(req.query.status || "").trim().toLowerCase();
+  const documentRaw = String(req.query.document || "").trim().toLowerCase();
+  const q = String(req.query.q || "").trim();
+
+  const status = (["active", "inactive"] as const).includes(
+    statusRaw as AdminCoachesQuery["status"],
+  )
+    ? (statusRaw as AdminCoachesQuery["status"])
+    : undefined;
+
+  const document = (["approved", "rejected", "pending"] as const).includes(
+    documentRaw as AdminCoachesQuery["document"],
+  )
+    ? (documentRaw as AdminCoachesQuery["document"])
+    : undefined;
+
+  return {
+    page: parsePositiveNumber(req.query.page),
+    limit: parsePositiveNumber(req.query.limit),
+    q: q || undefined,
+    status,
+    document,
+  };
+}
+
 function parseProgramReviewsQuery(req: Request): AdminProgramReviewsQuery {
   const stateRaw = String(req.query.state || "").trim().toLowerCase();
   const sortByRaw = String(req.query.sortBy || "").trim().toLowerCase();
@@ -149,6 +176,17 @@ export async function getProgramOwner(req: Request, res: Response) {
   return sendSuccess(res, data, "OK");
 }
 
+export async function listCoaches(req: Request, res: Response) {
+  const query = parseCoachesQuery(req);
+  const data = await adminService.listCoaches(query);
+  return sendSuccess(res, data, "OK");
+}
+
+export async function getCoach(req: Request, res: Response) {
+  const data = await adminService.getCoachDetails(String(req.params.id));
+  return sendSuccess(res, data, "OK");
+}
+
 export async function getProgram(req: Request, res: Response) {
   const data = await adminService.getAdminProgramDetails(String(req.params.id));
   return sendSuccess(res, data, "OK");
@@ -213,6 +251,16 @@ export async function verifyOrganization(req: Request, res: Response) {
     notes,
   );
   return sendSuccess(res, data, "Program owner verification updated");
+}
+
+export async function verifyCoach(req: Request, res: Response) {
+  const { status, notes } = req.body;
+  const data = await adminService.verifyCoach(
+    String(req.params.id),
+    status,
+    notes,
+  );
+  return sendSuccess(res, data, "Coach verification updated");
 }
 
 export async function moderationQueue(req: Request, res: Response) {

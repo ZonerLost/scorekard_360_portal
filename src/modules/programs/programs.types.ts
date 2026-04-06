@@ -40,6 +40,7 @@ export type CreateProgramDTO = {
   status?: "draft" | "published";
 
   headCoach?: {
+    userId?: string | null;
     name: string;
     photoKey?: string | null;
     email?: string | null;

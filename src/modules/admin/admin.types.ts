@@ -25,6 +25,14 @@ export type AdminProgramOwnersQuery = {
   document?: AdminUserDocumentStatus;
 };
 
+export type AdminCoachesQuery = {
+  page?: number;
+  limit?: number;
+  q?: string;
+  status?: AdminUserStatus;
+  document?: AdminUserDocumentStatus;
+};
+
 export type AdminProgramReviewsQuery = {
   page?: number;
   limit?: number;

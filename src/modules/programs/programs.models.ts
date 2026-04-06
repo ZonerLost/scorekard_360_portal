@@ -20,6 +20,12 @@ const geoPointSchema = new Schema(
 
 const coachSchema = new Schema(
   {
+    userId: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+      index: true,
+    },
     name: { type: String, required: true, trim: true },
     photoKey: { type: String, default: null },
     email: { type: String, default: null },

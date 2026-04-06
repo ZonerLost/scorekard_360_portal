@@ -9,6 +9,7 @@ import { isS3Key, resolveMediaUrl } from "../../shared/utils/media";
 import {
   AdminUserModel,
   AthleteUserModel,
+  CoachUserModel,
   OrganizationUserModel,
   ParentUserModel,
   UserModel,
@@ -18,6 +19,7 @@ import { createNotification } from "../notifications/notifications.service";
 import Program from "../programs/program.model";
 import Watchlist from "../watchlist/watchlist.model";
 import type {
+  AdminCoachesQuery,
   AdminProgramOwnersQuery,
   AdminProgramReviewsQuery,
   AdminUserDocumentStatus,
@@ -79,6 +81,8 @@ function mapDocumentStatus(user: any): AdminUserDocumentStatus {
       ? normalizeText(user.parent?.verification?.status).toLowerCase()
       : user.role === "athlete"
         ? normalizeText(user.athlete?.verification?.status).toLowerCase()
+        : user.role === "coach"
+          ? normalizeText(user.coach?.verification?.status).toLowerCase()
         : user.role === "organization"
           ? normalizeText(user.organization?.verification?.status).toLowerCase()
         : "";
@@ -93,6 +97,8 @@ function getDocumentNotes(user: any) {
     ? user.parent?.verification?.notes || ""
     : user.role === "athlete"
       ? user.athlete?.verification?.notes || ""
+      : user.role === "coach"
+        ? user.coach?.verification?.notes || ""
       : user.role === "organization"
         ? user.organization?.verification?.notes || ""
       : "";
@@ -162,6 +168,19 @@ function buildUsersFilter(query: AdminUsersQuery) {
           "athlete.verification.status": { $in: statuses },
         },
         {
+          role: "coach",
+          ...(query.document === "pending"
+            ? {
+                $or: [
+                  { "coach.verification.status": { $in: statuses } },
+                  { "coach.verification.status": { $exists: false } },
+                ],
+              }
+            : {
+                "coach.verification.status": { $in: statuses },
+              }),
+        },
+        {
           role: "organization",
           ...(query.document === "pending"
             ? {
@@ -188,6 +207,7 @@ function buildUsersFilter(query: AdminUsersQuery) {
         { lastName: rx },
         { "parent.fullName": rx },
         { "athlete.fullName": rx },
+        { "coach.fullName": rx },
         { "organization.name": rx },
         { "vendor.businessName": rx },
       ],
@@ -241,6 +261,48 @@ function buildProgramOwnersFilter(query: AdminProgramOwnersQuery) {
   return { $and: andClauses };
 }
 
+function buildCoachesFilter(query: AdminCoachesQuery) {
+  const andClauses: any[] = [{ role: "coach" }];
+
+  if (query.status === "active") {
+    andClauses.push({ isActive: true, suspendedAt: null });
+  } else if (query.status === "inactive") {
+    andClauses.push({
+      $or: [{ isActive: false }, { suspendedAt: { $ne: null } }],
+    });
+  }
+
+  if (query.document === "pending") {
+    andClauses.push({
+      $or: [
+        { "coach.verification.status": { $in: ["pending", "none", null] } },
+        { "coach.verification.status": { $exists: false } },
+      ],
+    });
+  } else if (query.document) {
+    andClauses.push({
+      "coach.verification.status": query.document,
+    });
+  }
+
+  if (query.q) {
+    const rx = new RegExp(escapeRegex(normalizeText(query.q)), "i");
+    andClauses.push({
+      $or: [
+        { email: rx },
+        { displayName: rx },
+        { firstName: rx },
+        { lastName: rx },
+        { "coach.fullName": rx },
+        { "coach.cityLocation": rx },
+      ],
+    });
+  }
+
+  if (andClauses.length === 1) return andClauses[0];
+  return { $and: andClauses };
+}
+
 function toSafeNumber(value: unknown, fallback = 0) {
   const numeric = Number(value);
   return Number.isFinite(numeric) ? numeric : fallback;
@@ -281,10 +343,79 @@ function formatProgramAgeGroup(program: any) {
   return ageGroups.join(", ");
 }
 
+function formatCurrencyAmount(amount: number, currency = "USD") {
+  const normalizedCurrency = normalizeText(currency) || "USD";
+  try {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: normalizedCurrency,
+      maximumFractionDigits: amount % 1 === 0 ? 0 : 2,
+    }).format(amount);
+  } catch {
+    return `${normalizedCurrency} ${amount}`;
+  }
+}
+
+function formatProgramPriceLine(program: any) {
+  const pricing = Array.isArray(program.pricing) ? program.pricing : [];
+  const numericEntries = pricing
+    .map((item: any) => ({
+      price: Number(item?.price),
+      currency: normalizeText(item?.currency) || "USD",
+      category: normalizeText(item?.category),
+    }))
+    .filter((item: { price: number }) => Number.isFinite(item.price));
+
+  if (!numericEntries.length) return "";
+
+  const prices = numericEntries.map((item: { price: number }) => item.price);
+  const min = Math.min(...prices);
+  const max = Math.max(...prices);
+  const currency = numericEntries[0].currency || "USD";
+  const category = numericEntries[0].category;
+
+  if (min === max) {
+    return category
+      ? `${formatCurrencyAmount(min, currency)}/${category.toLowerCase()}`
+      : formatCurrencyAmount(min, currency);
+  }
+
+  return `${formatCurrencyAmount(min, currency)} - ${formatCurrencyAmount(max, currency)}`;
+}
+
 function mapProgramStatus(program: any): "active" | "inactive" {
   return normalizeText(program.status).toLowerCase() === "published"
     ? "active"
     : "inactive";
+}
+
+function buildCoachProgramFilter(coach: any) {
+  const clauses: any[] = [];
+  const coachId = String(coach?._id || "").trim();
+  const email = normalizeText(coach?.email);
+  const fullName = normalizeText(coach?.coach?.fullName) || buildDisplayName(coach);
+
+  if (coachId && mongoose.isValidObjectId(coachId)) {
+    clauses.push({ "headCoach.userId": new mongoose.Types.ObjectId(coachId) });
+  }
+
+  if (email) {
+    clauses.push({
+      "headCoach.email": new RegExp(`^${escapeRegex(email)}$`, "i"),
+    });
+  }
+
+  if (fullName) {
+    clauses.push({
+      "headCoach.name": new RegExp(`^${escapeRegex(fullName)}$`, "i"),
+    });
+  }
+
+  if (!clauses.length) {
+    return { _id: { $exists: false } };
+  }
+
+  return { $or: clauses };
 }
 
 async function countProgramsByOwnerIds(ownerIds: string[]) {
@@ -350,6 +481,23 @@ async function mapProgramOwnerSummary(user: any, programsCount = 0) {
   };
 }
 
+async function mapCoachSummary(user: any) {
+  return {
+    id: String(user._id),
+    name: buildDisplayName(user),
+    email: user.email || "",
+    status: mapAccountStatus(user),
+    document: mapDocumentStatus(user),
+    registrationDate: user.createdAt,
+    avatar: await resolveUserAvatar(user),
+    role: "Coach" as const,
+    documentVerification: {
+      status: mapDocumentStatus(user),
+      notes: getDocumentNotes(user),
+    },
+  };
+}
+
 async function mapAdminProgramCard(program: any, watchlistCount = 0) {
   const imageKey =
     normalizeText(program.coverKey) || normalizeText(program.heroImageKey);
@@ -370,6 +518,26 @@ async function mapAdminProgramCard(program: any, watchlistCount = 0) {
     watchlist: watchlistCount,
     profileViews: toSafeNumber(program.profileViews, 0),
     description: normalizeText(program.about),
+  };
+}
+
+async function mapCoachProgramCard(program: any) {
+  const imageKey =
+    normalizeText(program.coverKey) || normalizeText(program.heroImageKey);
+  const imageUrl = imageKey ? await resolveMediaUrl(imageKey) : "";
+
+  return {
+    id: String(program._id),
+    title: program.name || "",
+    image: imageUrl,
+    status: mapProgramStatus(program),
+    rating: toSafeNumber(program.ratingAgg?.overallAvg ?? program.ratingAvg, 0),
+    metaLines: [
+      formatProgramCategory(program),
+      formatProgramLocation(program),
+      formatProgramAgeGroup(program),
+    ].filter(Boolean),
+    priceLine: formatProgramPriceLine(program),
   };
 }
 
@@ -522,6 +690,42 @@ export async function listProgramOwners(query: AdminProgramOwnersQuery = {}) {
   };
 }
 
+export async function listCoaches(query: AdminCoachesQuery = {}) {
+  const page = Math.max(1, Number(query.page || 1));
+  const limit = Math.min(50, Math.max(1, Number(query.limit || 20)));
+  const skip = (page - 1) * limit;
+  const filter = buildCoachesFilter(query);
+
+  const [items, total] = await Promise.all([
+    UserModel.find(filter)
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .select({
+        email: 1,
+        role: 1,
+        isActive: 1,
+        suspendedAt: 1,
+        createdAt: 1,
+        firstName: 1,
+        lastName: 1,
+        displayName: 1,
+        avatarUrl: 1,
+        coach: 1,
+      })
+      .lean(),
+    UserModel.countDocuments(filter),
+  ]);
+
+  return {
+    items: await Promise.all(items.map((item: any) => mapCoachSummary(item))),
+    page,
+    limit,
+    total,
+    pages: Math.ceil(total / limit),
+  };
+}
+
 export async function getProgramOwnerDetails(id: string) {
   if (!mongoose.isValidObjectId(id)) {
     throw new AppError("Program owner id is invalid", 422, ERRORS.VALIDATION_ERROR);
@@ -583,6 +787,60 @@ export async function getProgramOwnerDetails(id: string) {
           watchlistCountMap.get(String(program._id)) || 0,
         ),
       ),
+    ),
+  };
+}
+
+export async function getCoachDetails(id: string) {
+  if (!mongoose.isValidObjectId(id)) {
+    throw new AppError("Coach id is invalid", 422, ERRORS.VALIDATION_ERROR);
+  }
+
+  const coach = await CoachUserModel.findById(id)
+    .select({
+      email: 1,
+      role: 1,
+      isActive: 1,
+      suspendedAt: 1,
+      createdAt: 1,
+      firstName: 1,
+      lastName: 1,
+      displayName: 1,
+      avatarUrl: 1,
+      coach: 1,
+    })
+    .lean();
+
+  if (!coach) {
+    throw new AppError("Coach not found", 404, ERRORS.NOT_FOUND);
+  }
+
+  const programs = await Program.find(buildCoachProgramFilter(coach))
+    .sort({ updatedAt: -1, createdAt: -1 })
+    .select({
+      name: 1,
+      type: 1,
+      programType: 1,
+      sports: 1,
+      sport: 1,
+      ageGroups: 1,
+      status: 1,
+      city: 1,
+      state: 1,
+      addressLine: 1,
+      coverKey: 1,
+      heroImageKey: 1,
+      ratingAgg: 1,
+      ratingAvg: 1,
+      pricing: 1,
+      headCoach: 1,
+    })
+    .lean();
+
+  return {
+    ...(await mapCoachSummary(coach)),
+    programs: await Promise.all(
+      programs.map((program: any) => mapCoachProgramCard(program)),
     ),
   };
 }
@@ -904,6 +1162,42 @@ export async function verifyOrganization(
 
   if (!user) {
     throw new AppError("Program owner not found", 404, ERRORS.NOT_FOUND);
+  }
+
+  createNotification({
+    userId: id,
+    type: "verification_status",
+    title: "Verification update",
+    message: `Your verification status has been ${status}.`,
+    entityType: "user",
+    entityId: id,
+    meta: { status, notes: notes ?? null },
+  }).catch(() => null);
+
+  return { status };
+}
+
+export async function verifyCoach(
+  id: string,
+  status: "approved" | "rejected",
+  notes?: string,
+) {
+  const user = await CoachUserModel.findByIdAndUpdate(
+    id,
+    {
+      $set: {
+        "coach.verification.status": status,
+        "coach.verification.reviewedAt": new Date(),
+        "coach.verification.notes": notes ?? null,
+      },
+    },
+    { new: true },
+  )
+    .select("_id")
+    .lean();
+
+  if (!user) {
+    throw new AppError("Coach not found", 404, ERRORS.NOT_FOUND);
   }
 
   createNotification({

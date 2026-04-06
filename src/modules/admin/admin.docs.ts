@@ -175,10 +175,79 @@
 
 /**
  * @openapi
+ * /admin/coaches:
+ *   get:
+ *     tags: [Admin]
+ *     summary: List coaches for admin
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *       - in: query
+ *         name: q
+ *         schema:
+ *           type: string
+ *       - in: query
+ *         name: status
+ *         schema:
+ *           type: string
+ *           enum: [active, inactive]
+ *       - in: query
+ *         name: document
+ *         schema:
+ *           type: string
+ *           enum: [approved, rejected, pending]
+ *     responses:
+ *       200:
+ *         description: Success
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiSuccess"
+ */
+
+/**
+ * @openapi
  * /admin/program-owners/{id}:
  *   get:
  *     tags: [Admin]
  *     summary: Get program owner details with programs
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Success
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiSuccess"
+ *       404:
+ *         description: Not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
+ */
+
+/**
+ * @openapi
+ * /admin/coaches/{id}:
+ *   get:
+ *     tags: [Admin]
+ *     summary: Get coach details with linked programs
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -466,6 +535,42 @@
  *   patch:
  *     tags: [Admin]
  *     summary: Update program owner verification status
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [status]
+ *             properties:
+ *               status:
+ *                 type: string
+ *                 enum: [approved, rejected]
+ *               notes:
+ *                 type: string
+ *     responses:
+ *       200:
+ *         description: Success
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiSuccess"
+ */
+
+/**
+ * @openapi
+ * /admin/verify/coach/{id}:
+ *   patch:
+ *     tags: [Admin]
+ *     summary: Update coach verification status
  *     security:
  *       - bearerAuth: []
  *     parameters:

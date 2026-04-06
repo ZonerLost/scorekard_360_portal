@@ -18,12 +18,14 @@ router.get(
   requireRole("admin"),
   c.listProgramOwners,
 );
+router.get("/coaches", requireAuth, requireRole("admin"), c.listCoaches);
 router.get(
   "/program-owners/:id",
   requireAuth,
   requireRole("admin"),
   c.getProgramOwner,
 );
+router.get("/coaches/:id", requireAuth, requireRole("admin"), c.getCoach);
 router.get("/programs/:id", requireAuth, requireRole("admin"), c.getProgram);
 router.get(
   "/programs/:id/reviews",
@@ -71,6 +73,12 @@ router.patch(
   requireAuth,
   requireRole("admin"),
   c.verifyOrganization,
+);
+router.patch(
+  "/verify/coach/:id",
+  requireAuth,
+  requireRole("admin"),
+  c.verifyCoach,
 );
 
 router.get(

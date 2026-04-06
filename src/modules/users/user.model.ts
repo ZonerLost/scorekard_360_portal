@@ -230,6 +230,19 @@ const CoachSchema = new Schema({
     photoUrl: { type: String, default: null },
     bio: { type: String, default: null },
 
+    verification: {
+      status: {
+        type: String,
+        enum: VERIFICATION_STATUS,
+        default: "none",
+        index: true,
+      },
+      documentUrl: { type: String, default: null },
+      submittedAt: { type: Date, default: null },
+      reviewedAt: { type: Date, default: null },
+      notes: { type: String, default: null },
+    },
+
     sports: { type: [String], default: [] },
     specializations: { type: [String], default: [] },
     experienceYears: { type: Number, default: 0 },
