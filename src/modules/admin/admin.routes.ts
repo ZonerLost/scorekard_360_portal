@@ -3,12 +3,14 @@ import { requireAuth } from "../../middlewares/auth.middleware";
 import { requireRole } from "../../middlewares/rbac.middleware";
 import * as c from "./admin.controller";
 import sponsorsAdminRoutes from "../sponsors/sponsors.routes";
+import contentAdminRoutes from "../content/content.routes";
 
 const router = Router();
 
 router.post("/bootstrap", c.bootstrap);
 
 router.use("/sponsors", sponsorsAdminRoutes);
+router.use("/content", contentAdminRoutes);
 
 router.get("/users", requireAuth, requireRole("admin"), c.listUsers);
 router.get("/users/:id", requireAuth, requireRole("admin"), c.getUser);

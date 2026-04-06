@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+﻿import mongoose from "mongoose";
 import { env } from "../../config/env";
 import { AppError } from "../../middlewares/error.middleware";
 import { ERRORS } from "../../shared/constants/errors";
@@ -950,7 +950,7 @@ export async function listAdminProgramReviews(
     page: query.page,
     limit: query.limit,
     state: query.state,
-    sort: query.sortBy === "top" ? "top" : "new",
+    sort: query.sortBy === "top" ? ("top" as const) : ("new" as const),
   };
 
   const data = await reviewsService.listProgramReviews(programId, reviewQuery, true);
@@ -1259,7 +1259,7 @@ export async function flagReview(
 export async function createAdminReviewResponse(
   adminUserId: string,
   reviewId: string,
-  dto: { text?: string },
+  dto: { text: string },
 ) {
   const doc = await reviewsService.createCoachResponse(
     adminUserId,
@@ -1274,7 +1274,7 @@ export async function createAdminReviewResponse(
 export async function updateAdminReviewResponse(
   adminUserId: string,
   reviewId: string,
-  dto: { text?: string },
+  dto: { text: string },
 ) {
   const doc = await reviewsService.updateCoachResponse(
     adminUserId,
@@ -1285,3 +1285,4 @@ export async function updateAdminReviewResponse(
 
   return { id: String(doc._id) };
 }
+
