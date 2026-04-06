@@ -50,6 +50,8 @@ const BaseUserSchema = new Schema(
     emailVerification: { type: EmailVerificationSchema, default: () => ({}) },
     passwordReset: { type: PasswordResetSchema, default: () => ({}) },
 
+    firstName: { type: String, default: null, trim: true },
+    lastName: { type: String, default: null, trim: true },
     displayName: { type: String, default: null },
     avatarUrl: { type: String, default: null },
 
