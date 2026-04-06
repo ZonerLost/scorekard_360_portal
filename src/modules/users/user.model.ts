@@ -262,6 +262,19 @@ const OrganizationSchema = new Schema({
     photoUrl: { type: String, default: null },
     bio: { type: String, default: null },
 
+    verification: {
+      status: {
+        type: String,
+        enum: VERIFICATION_STATUS,
+        default: "none",
+        index: true,
+      },
+      documentUrl: { type: String, default: null },
+      submittedAt: { type: Date, default: null },
+      reviewedAt: { type: Date, default: null },
+      notes: { type: String, default: null },
+    },
+
     onboarding: {
       step: { type: Number, default: 0 },
       completed: { type: Boolean, default: false },

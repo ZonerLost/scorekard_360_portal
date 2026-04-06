@@ -17,6 +17,21 @@ export type AdminUsersQuery = {
   document?: AdminUserDocumentStatus;
 };
 
+export type AdminProgramOwnersQuery = {
+  page?: number;
+  limit?: number;
+  q?: string;
+  status?: AdminUserStatus;
+  document?: AdminUserDocumentStatus;
+};
+
+export type AdminProgramReviewsQuery = {
+  page?: number;
+  limit?: number;
+  state?: ReviewModerationState;
+  sortBy?: "newest" | "top";
+};
+
 export type ModerationQueueQuery = {
   state?: ReviewModerationState;
   page?: number;

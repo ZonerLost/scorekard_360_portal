@@ -3,6 +3,8 @@ import { getAuthenticatedUser } from "../../middlewares/auth.middleware";
 import { sendSuccess } from "../../shared/utils/apiResponse";
 import * as adminService from "./admin.service";
 import type {
+  AdminProgramOwnersQuery,
+  AdminProgramReviewsQuery,
   AdminUsersQuery,
   ChangeUserRoleDTO,
   ModerationQueueQuery,
@@ -54,6 +56,56 @@ function parseUsersQuery(req: Request): AdminUsersQuery {
   };
 }
 
+function parseProgramOwnersQuery(req: Request): AdminProgramOwnersQuery {
+  const statusRaw = String(req.query.status || "").trim().toLowerCase();
+  const documentRaw = String(req.query.document || "").trim().toLowerCase();
+  const q = String(req.query.q || "").trim();
+
+  const status = (["active", "inactive"] as const).includes(
+    statusRaw as AdminProgramOwnersQuery["status"],
+  )
+    ? (statusRaw as AdminProgramOwnersQuery["status"])
+    : undefined;
+
+  const document = (["approved", "rejected", "pending"] as const).includes(
+    documentRaw as AdminProgramOwnersQuery["document"],
+  )
+    ? (documentRaw as AdminProgramOwnersQuery["document"])
+    : undefined;
+
+  return {
+    page: parsePositiveNumber(req.query.page),
+    limit: parsePositiveNumber(req.query.limit),
+    q: q || undefined,
+    status,
+    document,
+  };
+}
+
+function parseProgramReviewsQuery(req: Request): AdminProgramReviewsQuery {
+  const stateRaw = String(req.query.state || "").trim().toLowerCase();
+  const sortByRaw = String(req.query.sortBy || "").trim().toLowerCase();
+
+  const state = (
+    ["pending", "approved", "rejected", "flagged"] as const
+  ).includes(stateRaw as AdminProgramReviewsQuery["state"])
+    ? (stateRaw as AdminProgramReviewsQuery["state"])
+    : undefined;
+
+  const sortBy = (["newest", "top"] as const).includes(
+    sortByRaw as AdminProgramReviewsQuery["sortBy"],
+  )
+    ? (sortByRaw as AdminProgramReviewsQuery["sortBy"])
+    : undefined;
+
+  return {
+    state,
+    sortBy,
+    page: parsePositiveNumber(req.query.page),
+    limit: parsePositiveNumber(req.query.limit),
+  };
+}
+
 function parseModerationQueueQuery(req: Request): ModerationQueueQuery {
   const stateRaw = String(req.query.state || "").trim().toLowerCase();
   const state = (
@@ -83,6 +135,31 @@ export async function listUsers(req: Request, res: Response) {
 
 export async function getUser(req: Request, res: Response) {
   const data = await adminService.getUserDetails(String(req.params.id));
+  return sendSuccess(res, data, "OK");
+}
+
+export async function listProgramOwners(req: Request, res: Response) {
+  const query = parseProgramOwnersQuery(req);
+  const data = await adminService.listProgramOwners(query);
+  return sendSuccess(res, data, "OK");
+}
+
+export async function getProgramOwner(req: Request, res: Response) {
+  const data = await adminService.getProgramOwnerDetails(String(req.params.id));
+  return sendSuccess(res, data, "OK");
+}
+
+export async function getProgram(req: Request, res: Response) {
+  const data = await adminService.getAdminProgramDetails(String(req.params.id));
+  return sendSuccess(res, data, "OK");
+}
+
+export async function listProgramReviews(req: Request, res: Response) {
+  const query = parseProgramReviewsQuery(req);
+  const data = await adminService.listAdminProgramReviews(
+    String(req.params.id),
+    query,
+  );
   return sendSuccess(res, data, "OK");
 }
 
@@ -128,6 +205,16 @@ export async function verifyAthlete(req: Request, res: Response) {
   return sendSuccess(res, data, "Athlete verification updated");
 }
 
+export async function verifyOrganization(req: Request, res: Response) {
+  const { status, notes } = req.body;
+  const data = await adminService.verifyOrganization(
+    String(req.params.id),
+    status,
+    notes,
+  );
+  return sendSuccess(res, data, "Program owner verification updated");
+}
+
 export async function moderationQueue(req: Request, res: Response) {
   const query = parseModerationQueueQuery(req);
   const data = await adminService.listReviewModerationQueue(query);
@@ -171,4 +258,24 @@ export function rejectReview(req: Request, res: Response) {
 
 export function flagReview(req: Request, res: Response) {
   return moderationAction(req, res, "flagged", "Review flagged");
+}
+
+export async function createReviewResponse(req: Request, res: Response) {
+  const user = getAuthenticatedUser(req);
+  const data = await adminService.createAdminReviewResponse(
+    user.id,
+    String(req.params.id),
+    req.body,
+  );
+  return sendSuccess(res, data, "Review response added");
+}
+
+export async function updateReviewResponse(req: Request, res: Response) {
+  const user = getAuthenticatedUser(req);
+  const data = await adminService.updateAdminReviewResponse(
+    user.id,
+    String(req.params.id),
+    req.body,
+  );
+  return sendSuccess(res, data, "Review response updated");
 }

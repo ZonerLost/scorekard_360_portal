@@ -12,6 +12,25 @@ router.use("/sponsors", sponsorsAdminRoutes);
 
 router.get("/users", requireAuth, requireRole("admin"), c.listUsers);
 router.get("/users/:id", requireAuth, requireRole("admin"), c.getUser);
+router.get(
+  "/program-owners",
+  requireAuth,
+  requireRole("admin"),
+  c.listProgramOwners,
+);
+router.get(
+  "/program-owners/:id",
+  requireAuth,
+  requireRole("admin"),
+  c.getProgramOwner,
+);
+router.get("/programs/:id", requireAuth, requireRole("admin"), c.getProgram);
+router.get(
+  "/programs/:id/reviews",
+  requireAuth,
+  requireRole("admin"),
+  c.listProgramReviews,
+);
 
 router.patch(
   "/users/:id/suspend",
@@ -47,6 +66,12 @@ router.patch(
   requireRole("admin"),
   c.verifyAthlete,
 );
+router.patch(
+  "/verify/organization/:id",
+  requireAuth,
+  requireRole("admin"),
+  c.verifyOrganization,
+);
 
 router.get(
   "/reviews/moderation-queue",
@@ -74,6 +99,18 @@ router.patch(
   requireAuth,
   requireRole("admin"),
   c.flagReview,
+);
+router.post(
+  "/reviews/:id/response",
+  requireAuth,
+  requireRole("admin"),
+  c.createReviewResponse,
+);
+router.patch(
+  "/reviews/:id/response",
+  requireAuth,
+  requireRole("admin"),
+  c.updateReviewResponse,
 );
 
 export default router;

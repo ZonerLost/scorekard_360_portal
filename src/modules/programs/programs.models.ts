@@ -167,6 +167,7 @@ const programSchema = new Schema(
     ratingCount: { type: Number, default: 0 },
 
     followersCount: { type: Number, default: 0 },
+    profileViews: { type: Number, default: 0 },
     lastActivityAt: { type: Date, default: Date.now, index: true },
   },
   { timestamps: true },
