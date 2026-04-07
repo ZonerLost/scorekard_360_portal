@@ -4,11 +4,13 @@ import { sendSuccess } from "../../shared/utils/apiResponse";
 import * as adminService from "./admin.service";
 import type {
   AdminCoachesQuery,
+  AdminDocumentsVerifyQuery,
   AdminProgramOwnersQuery,
   AdminProgramReviewsQuery,
   AdminUsersQuery,
   ChangeUserRoleDTO,
   ModerationQueueQuery,
+  UpdateAdminDocumentVerificationDTO,
 } from "./admin.types";
 import { ROLES } from "../../shared/constants/roles";
 
@@ -133,6 +135,41 @@ function parseProgramReviewsQuery(req: Request): AdminProgramReviewsQuery {
   };
 }
 
+function parseDocumentsVerifyTab(
+  value: unknown,
+): AdminDocumentsVerifyQuery["tab"] {
+  const normalized = String(value || "").trim().toLowerCase();
+
+  if (normalized === "programowner" || normalized === "program-owner") {
+    return "programOwner";
+  }
+
+  if (normalized === "coach") {
+    return "coach";
+  }
+
+  return "users";
+}
+
+function parseDocumentsVerifyQuery(req: Request): AdminDocumentsVerifyQuery {
+  const statusRaw = String(req.query.status || "").trim().toLowerCase();
+  const q = String(req.query.q || "").trim();
+
+  const status = (["approved", "rejected", "pending"] as const).includes(
+    statusRaw as AdminDocumentsVerifyQuery["status"],
+  )
+    ? (statusRaw as AdminDocumentsVerifyQuery["status"])
+    : undefined;
+
+  return {
+    tab: parseDocumentsVerifyTab(req.query.tab),
+    page: parsePositiveNumber(req.query.page),
+    limit: parsePositiveNumber(req.query.limit),
+    q: q || undefined,
+    status,
+  };
+}
+
 function parseModerationQueueQuery(req: Request): ModerationQueueQuery {
   const stateRaw = String(req.query.state || "").trim().toLowerCase();
   const state = (
@@ -190,6 +227,27 @@ export async function getCoach(req: Request, res: Response) {
 export async function getProgram(req: Request, res: Response) {
   const data = await adminService.getAdminProgramDetails(String(req.params.id));
   return sendSuccess(res, data, "OK");
+}
+
+export async function listDocumentsVerify(req: Request, res: Response) {
+  const query = parseDocumentsVerifyQuery(req);
+  const data = await adminService.listDocumentsVerify(query);
+  return sendSuccess(res, data, "Document verification list fetched");
+}
+
+export async function getDocumentVerify(req: Request, res: Response) {
+  const data = await adminService.getDocumentVerifyDetails(String(req.params.id));
+  return sendSuccess(res, data, "Document verification details fetched");
+}
+
+export async function updateDocumentVerify(req: Request, res: Response) {
+  const dto = req.body as Partial<UpdateAdminDocumentVerificationDTO>;
+  const data = await adminService.updateDocumentVerifyStatus(
+    String(req.params.id),
+    String(dto.status || ""),
+    dto.notes,
+  );
+  return sendSuccess(res, data, "Document verification updated");
 }
 
 export async function listProgramReviews(req: Request, res: Response) {

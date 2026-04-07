@@ -17,6 +17,21 @@ export type AdminUsersQuery = {
   document?: AdminUserDocumentStatus;
 };
 
+export type AdminDocumentsVerifyTab = "users" | "programOwner" | "coach";
+
+export type AdminDocumentsVerifyQuery = {
+  tab?: AdminDocumentsVerifyTab;
+  page?: number;
+  limit?: number;
+  q?: string;
+  status?: AdminUserDocumentStatus;
+};
+
+export type UpdateAdminDocumentVerificationDTO = {
+  status: Extract<AdminUserDocumentStatus, "approved" | "rejected">;
+  notes?: string;
+};
+
 export type AdminProgramOwnersQuery = {
   page?: number;
   limit?: number;

@@ -20,17 +20,31 @@ import Program from "../programs/program.model";
 import Watchlist from "../watchlist/watchlist.model";
 import type {
   AdminCoachesQuery,
+  AdminDocumentsVerifyQuery,
   AdminProgramOwnersQuery,
   AdminProgramReviewsQuery,
   AdminUserDocumentStatus,
   AdminUsersQuery,
   ModerationQueueQuery,
+  UpdateAdminDocumentVerificationDTO,
 } from "./admin.types";
 
 const roleSet = new Set<string>(ROLES);
+const documentVerifyRoleSet = new Set([
+  "parent",
+  "athlete",
+  "coach",
+  "organization",
+]);
 
 function isRole(value: unknown): value is Role {
   return typeof value === "string" && roleSet.has(value);
+}
+
+function isDocumentVerifyRole(
+  value: unknown,
+): value is "parent" | "athlete" | "coach" | "organization" {
+  return typeof value === "string" && documentVerifyRoleSet.has(value);
 }
 
 function normalizeText(value: unknown) {
@@ -104,6 +118,164 @@ function getDocumentNotes(user: any) {
       : "";
 }
 
+function getVerificationState(user: any) {
+  return user.role === "parent"
+    ? user.parent?.verification || null
+    : user.role === "athlete"
+      ? user.athlete?.verification || null
+      : user.role === "coach"
+        ? user.coach?.verification || null
+        : user.role === "organization"
+          ? user.organization?.verification || null
+          : null;
+}
+
+function getVerificationDocumentKey(user: any) {
+  return normalizeText(getVerificationState(user)?.documentUrl);
+}
+
+function hasVerificationDocument(user: any) {
+  return Boolean(getVerificationDocumentKey(user));
+}
+
+function mapDocumentVerifyRoleLabel(user: any) {
+  return user.role === "parent"
+    ? "Parent"
+    : user.role === "athlete"
+      ? "Athlete"
+      : user.role === "coach"
+        ? "Coach"
+        : user.role === "organization"
+          ? "Program Owner"
+          : toTitleCase(user.role);
+}
+
+function getVerificationDocumentField(
+  role: "parent" | "athlete" | "coach" | "organization",
+) {
+  return role === "parent"
+    ? "parent.verification.documentUrl"
+    : role === "athlete"
+      ? "athlete.verification.documentUrl"
+      : role === "coach"
+        ? "coach.verification.documentUrl"
+        : "organization.verification.documentUrl";
+}
+
+function getVerificationStatusField(
+  role: "parent" | "athlete" | "coach" | "organization",
+) {
+  return role === "parent"
+    ? "parent.verification.status"
+    : role === "athlete"
+      ? "athlete.verification.status"
+      : role === "coach"
+        ? "coach.verification.status"
+        : "organization.verification.status";
+}
+
+function buildHasDocumentClause(
+  role: "parent" | "athlete" | "coach" | "organization",
+) {
+  return {
+    [getVerificationDocumentField(role)]: { $exists: true, $nin: ["", null] },
+  };
+}
+
+function buildDocumentStatusClause(
+  role: "parent" | "athlete" | "coach" | "organization",
+  status: AdminUserDocumentStatus,
+) {
+  const field = getVerificationStatusField(role);
+
+  if (status === "pending") {
+    return {
+      $or: [
+        { [field]: { $in: ["pending", "none", null] } },
+        { [field]: { $exists: false } },
+      ],
+    };
+  }
+
+  return { [field]: status };
+}
+
+function buildDocumentsVerifyScopeClause(
+  query: AdminDocumentsVerifyQuery,
+): Record<string, unknown> {
+  const roles =
+    query.tab === "programOwner"
+      ? (["organization"] as const)
+      : query.tab === "coach"
+        ? (["coach"] as const)
+        : (["parent", "athlete"] as const);
+
+  const clauses = roles.map((role) => {
+    const andClauses: Record<string, unknown>[] = [{ role }];
+    andClauses.push(buildHasDocumentClause(role));
+
+    if (query.status) {
+      andClauses.push(buildDocumentStatusClause(role, query.status));
+    }
+
+    return andClauses.length === 1 ? andClauses[0] : { $and: andClauses };
+  });
+
+  if (clauses.length === 1) {
+    return clauses[0] as Record<string, unknown>;
+  }
+
+  return { $or: clauses };
+}
+
+function buildDocumentsVerifyFilter(query: AdminDocumentsVerifyQuery) {
+  const andClauses: Record<string, unknown>[] = [
+    buildDocumentsVerifyScopeClause(query),
+  ];
+
+  if (query.q) {
+    const rx = new RegExp(escapeRegex(normalizeText(query.q)), "i");
+    andClauses.push({
+      $or: [
+        { email: rx },
+        { displayName: rx },
+        { firstName: rx },
+        { lastName: rx },
+        { "parent.fullName": rx },
+        { "athlete.fullName": rx },
+        { "coach.fullName": rx },
+        { "organization.name": rx },
+      ],
+    });
+  }
+
+  if (andClauses.length === 1) {
+    return andClauses[0];
+  }
+
+  return { $and: andClauses };
+}
+
+async function resolveStoredDocumentUrl(value: unknown) {
+  const normalized = normalizeText(value);
+  if (!normalized) return "";
+  if (isS3Key(normalized)) return resolveMediaUrl(normalized);
+  if (/^https?:\/\//i.test(normalized)) return normalized;
+  return "";
+}
+
+function deriveDocumentName(source: unknown) {
+  const normalized = normalizeText(source);
+  if (!normalized) return "Verification document";
+
+  const withoutQuery = normalized.split("?")[0].split("#")[0];
+  const candidate = withoutQuery.split("/").pop() || "";
+  const decoded = candidate ? decodeURIComponent(candidate) : "";
+  const prettified = decoded.replace(/[_-]+/g, " ").trim();
+
+  return prettified || "Verification document";
+}
+
 async function resolveUserAvatar(user: any) {
   const candidate =
     normalizeText(user.avatarUrl) ||
@@ -133,6 +305,64 @@ async function mapAdminUser(user: any) {
     suspendedAt: user.suspendedAt || null,
     displayName: normalizeText(user.displayName) || null,
     documentNotes: getDocumentNotes(user),
+  };
+}
+
+async function mapDocumentsVerifyListItem(user: any) {
+  const verification = getVerificationState(user);
+
+  return {
+    id: String(user._id),
+    name: buildDisplayName(user),
+    email: user.email || "",
+    role: mapDocumentVerifyRoleLabel(user),
+    status: mapDocumentStatus(user),
+    submittedAt: verification?.submittedAt || null,
+    reviewedAt: verification?.reviewedAt || null,
+    documentsCount: hasVerificationDocument(user) ? 1 : 0,
+    hasDocuments: hasVerificationDocument(user),
+  };
+}
+
+async function mapDocumentsVerifyDetails(user: any) {
+  const verification = getVerificationState(user);
+  const documentKey = getVerificationDocumentKey(user);
+
+  if (!documentKey) {
+    throw new AppError(
+      "Verification document not found",
+      404,
+      ERRORS.NOT_FOUND,
+    );
+  }
+
+  const documentUrl = await resolveStoredDocumentUrl(documentKey);
+  if (!documentUrl) {
+    throw new AppError(
+      "Verification document URL could not be resolved",
+      422,
+      ERRORS.VALIDATION_ERROR,
+    );
+  }
+
+  return {
+    id: String(user._id),
+    name: buildDisplayName(user),
+    email: user.email || "",
+    role: mapDocumentVerifyRoleLabel(user),
+    status: mapDocumentStatus(user),
+    submittedAt: verification?.submittedAt || null,
+    reviewedAt: verification?.reviewedAt || null,
+    notes: getDocumentNotes(user),
+    documents: [
+      {
+        id: `${String(user._id)}:verification`,
+        key: documentKey,
+        name: deriveDocumentName(documentKey),
+        sizeLabel: "Size unavailable",
+        url: documentUrl,
+      },
+    ],
   };
 }
 
@@ -641,6 +871,151 @@ export async function getUserDetails(id: string) {
       notes: getDocumentNotes(user),
     },
   };
+}
+
+export async function listDocumentsVerify(
+  query: AdminDocumentsVerifyQuery = {},
+) {
+  const page = Math.max(1, Number(query.page || 1));
+  const limit = Math.min(50, Math.max(1, Number(query.limit || 20)));
+  const skip = (page - 1) * limit;
+  const filter = buildDocumentsVerifyFilter({
+    ...query,
+    tab: query.tab || "users",
+  });
+
+  const [items, total] = await Promise.all([
+    UserModel.find(filter)
+      .sort({ updatedAt: -1, createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .select({
+        email: 1,
+        role: 1,
+        createdAt: 1,
+        updatedAt: 1,
+        firstName: 1,
+        lastName: 1,
+        displayName: 1,
+        parent: 1,
+        athlete: 1,
+        coach: 1,
+        organization: 1,
+      })
+      .lean(),
+    UserModel.countDocuments(filter),
+  ]);
+
+  return {
+    tab: query.tab || "users",
+    page,
+    limit,
+    total,
+    pages: Math.ceil(total / limit),
+    items: await Promise.all(
+      items.map((item: any) => mapDocumentsVerifyListItem(item)),
+    ),
+  };
+}
+
+export async function getDocumentVerifyDetails(id: string) {
+  if (!mongoose.isValidObjectId(id)) {
+    throw new AppError(
+      "Document verification id is invalid",
+      422,
+      ERRORS.VALIDATION_ERROR,
+    );
+  }
+
+  const user = await UserModel.findById(id)
+    .select({
+      email: 1,
+      role: 1,
+      firstName: 1,
+      lastName: 1,
+      displayName: 1,
+      parent: 1,
+      athlete: 1,
+      coach: 1,
+      organization: 1,
+    })
+    .lean();
+
+  if (!user || !isDocumentVerifyRole(user.role)) {
+    throw new AppError(
+      "Document verification record not found",
+      404,
+      ERRORS.NOT_FOUND,
+    );
+  }
+
+  return mapDocumentsVerifyDetails(user);
+}
+
+export async function updateDocumentVerifyStatus(
+  id: string,
+  status: unknown,
+  notes?: UpdateAdminDocumentVerificationDTO["notes"],
+) {
+  const normalizedStatus = normalizeText(status).toLowerCase();
+  if (normalizedStatus !== "approved" && normalizedStatus !== "rejected") {
+    throw new AppError(
+      "status must be approved or rejected",
+      422,
+      ERRORS.VALIDATION_ERROR,
+    );
+  }
+
+  const nextStatus =
+    normalizedStatus as UpdateAdminDocumentVerificationDTO["status"];
+
+  if (!mongoose.isValidObjectId(id)) {
+    throw new AppError(
+      "Document verification id is invalid",
+      422,
+      ERRORS.VALIDATION_ERROR,
+    );
+  }
+
+  const user = await UserModel.findById(id)
+    .select({
+      role: 1,
+      parent: 1,
+      athlete: 1,
+      coach: 1,
+      organization: 1,
+    })
+    .lean();
+
+  if (!user || !isDocumentVerifyRole(user.role)) {
+    throw new AppError(
+      "Document verification record not found",
+      404,
+      ERRORS.NOT_FOUND,
+    );
+  }
+
+  if (!hasVerificationDocument(user)) {
+    throw new AppError(
+      "No verification document has been submitted",
+      404,
+      ERRORS.NOT_FOUND,
+    );
+  }
+
+  const sanitizedNotes = normalizeText(notes) || undefined;
+
+  if (user.role === "parent") {
+    await verifyParent(id, nextStatus, sanitizedNotes);
+  } else if (user.role === "athlete") {
+    await verifyAthlete(id, nextStatus, sanitizedNotes);
+  } else if (user.role === "coach") {
+    await verifyCoach(id, nextStatus, sanitizedNotes);
+  } else {
+    await verifyOrganization(id, nextStatus, sanitizedNotes);
+  }
+
+  return getDocumentVerifyDetails(id);
 }
 
 export async function listProgramOwners(query: AdminProgramOwnersQuery = {}) {

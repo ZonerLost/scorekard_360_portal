@@ -15,6 +15,24 @@ router.use("/content", contentAdminRoutes);
 router.get("/users", requireAuth, requireRole("admin"), c.listUsers);
 router.get("/users/:id", requireAuth, requireRole("admin"), c.getUser);
 router.get(
+  "/documents-verify",
+  requireAuth,
+  requireRole("admin"),
+  c.listDocumentsVerify,
+);
+router.get(
+  "/documents-verify/:id",
+  requireAuth,
+  requireRole("admin"),
+  c.getDocumentVerify,
+);
+router.patch(
+  "/documents-verify/:id",
+  requireAuth,
+  requireRole("admin"),
+  c.updateDocumentVerify,
+);
+router.get(
   "/program-owners",
   requireAuth,
   requireRole("admin"),
