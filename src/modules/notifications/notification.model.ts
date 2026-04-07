@@ -1,4 +1,5 @@
 import mongoose, { Schema } from "mongoose";
+import { NOTIFICATION_TYPES } from "./notifications.types";
 
 const notificationSchema = new Schema(
   {
@@ -13,17 +14,7 @@ const notificationSchema = new Schema(
       type: String,
       required: true,
       index: true,
-      enum: [
-        "system",
-        "program_update",
-        "provider_update",
-        "review_response",
-        "review_moderated",
-        "verification_status",
-        "link_request",
-        "link_accepted",
-        "account_status",
-      ],
+      enum: NOTIFICATION_TYPES,
     },
 
     title: { type: String, required: true, trim: true },

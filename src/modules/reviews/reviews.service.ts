@@ -1,7 +1,10 @@
 import mongoose from "mongoose";
 import type { Role } from "../../shared/constants/roles";
 import { AppError } from "../../middlewares/error.middleware";
-import { createNotification } from "../notifications/notifications.service";
+import {
+  createNotification,
+  createNotificationForAdmins,
+} from "../notifications/notifications.service";
 import { resolveMediaUrl } from "../../shared/utils/mediaUrl";
 import Review from "./review.model";
 import type {
@@ -365,6 +368,19 @@ export async function createReview(
     moderation: { state: "pending" },
   });
 
+  createNotificationForAdmins({
+    type: "review_submitted",
+    title: "New review requires moderation",
+    message: `A new ${target.targetType} review has been submitted and is pending moderation.`,
+    entityType: "review",
+    entityId: String(doc._id),
+    meta: {
+      targetType: target.targetType,
+      targetId: String(target.targetId),
+      authorRole,
+    },
+  }).catch(() => null);
+
   return doc;
 }
 
@@ -608,6 +624,23 @@ export async function setReviewModerationState(
     entityId: String(review._id),
     meta: { state, reason: String(reason || "") },
   }).catch(() => null);
+
+  if (state === "flagged") {
+    createNotificationForAdmins(
+      {
+        type: "content_reported",
+        title: "Flagged content requires review",
+        message: "A review has been flagged and requires admin follow-up.",
+        entityType: "review",
+        entityId: String(review._id),
+        meta: {
+          state,
+          reason: String(reason || ""),
+        },
+      },
+      { excludeUserIds: [adminUserId] },
+    ).catch(() => null);
+  }
 
   return review;
 }

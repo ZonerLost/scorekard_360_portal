@@ -29,7 +29,10 @@ import type {
   RequestLinkAthleteDTO,
 } from "./onboarding.types";
 import { parseDobAndValidate13Plus } from "./onboarding.utils";
-import { createNotification } from "../notifications/notifications.service";
+import {
+  createNotification,
+  createNotificationForAdmins,
+} from "../notifications/notifications.service";
 
 type LinkRequestStatus = "requested" | "accepted" | "rejected" | "removed";
 
@@ -78,6 +81,16 @@ type AthleteProfile = AboutProfile & {
     createdAt?: Date;
   }>;
 };
+
+function buildNotificationActorLabel(doc: any, roleLabel: string) {
+  return String(
+    doc?.parent?.fullName ||
+      doc?.athlete?.fullName ||
+      doc?.displayName ||
+      doc?.email ||
+      roleLabel,
+  ).trim();
+}
 
 type ParentDoc = mongoose.Document & {
   _id: mongoose.Types.ObjectId;
@@ -470,6 +483,18 @@ export async function submitParentDocument(userId: string, dto: DocumentDTO) {
 
   await parent.save();
 
+  createNotificationForAdmins({
+    type: "verification_requested",
+    title: "New verification request",
+    message: `${buildNotificationActorLabel(parent, "Parent user")} submitted verification documents as a parent.`,
+    entityType: "user",
+    entityId: String(parent._id),
+    meta: {
+      role: "parent",
+      status: "pending",
+    },
+  }).catch(() => null);
+
   return submission;
 }
 
@@ -560,6 +585,18 @@ export async function submitAthleteDocument(userId: string, dto: DocumentDTO) {
   });
 
   await athlete.save();
+
+  createNotificationForAdmins({
+    type: "verification_requested",
+    title: "New verification request",
+    message: `${buildNotificationActorLabel(athlete, "Athlete user")} submitted verification documents as an athlete.`,
+    entityType: "user",
+    entityId: String(athlete._id),
+    meta: {
+      role: "athlete",
+      status: "pending",
+    },
+  }).catch(() => null);
 
   return submission;
 }

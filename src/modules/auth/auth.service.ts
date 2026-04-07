@@ -7,6 +7,7 @@ import {
   VendorUserModel,
 } from "../users/user.model";
 import { AppError } from "../../middlewares/error.middleware";
+import { createNotificationForAdmins } from "../notifications/notifications.service";
 import {
   hashPassword,
   comparePassword,
@@ -66,6 +67,38 @@ async function rollbackOtpState(
   }
 }
 
+function buildRegistrationNotification(role: Role, email: string) {
+  if (role === "coach") {
+    return {
+      type: "coach_application" as const,
+      title: "New coach application",
+      message: `${email} registered as a coach and is awaiting admin review.`,
+    };
+  }
+
+  if (role === "organization") {
+    return {
+      type: "user_registered" as const,
+      title: "New program owner registration",
+      message: `${email} registered as a new program owner.`,
+    };
+  }
+
+  if (role === "vendor") {
+    return {
+      type: "user_registered" as const,
+      title: "New vendor registration",
+      message: `${email} registered as a new vendor.`,
+    };
+  }
+
+  return {
+    type: "user_registered" as const,
+    title: "New user registration",
+    message: `${email} registered as a new ${role}.`,
+  };
+}
+
 export async function register(
   role: Role,
   email: string,
@@ -104,6 +137,22 @@ export async function register(
   } catch {
     await rollbackOtpState(userDoc, "emailVerification", previousOtpState);
     throw new AppError("Email delivery failed", 502, "EMAIL_SEND_FAILED");
+  }
+
+  if (role !== "admin") {
+    const notification = buildRegistrationNotification(role, email);
+
+    createNotificationForAdmins({
+      type: notification.type,
+      title: notification.title,
+      message: notification.message,
+      entityType: "user",
+      entityId: String(userDoc._id),
+      meta: {
+        role,
+        email,
+      },
+    }).catch(() => null);
   }
 
   return { userId: String(userDoc._id), role, email, emailOtpSent: true };

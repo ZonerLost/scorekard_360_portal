@@ -13,6 +13,16 @@ export async function list(req: Request, res: Response, next: NextFunction) {
   }
 }
 
+export async function getOne(req: Request, res: Response, next: NextFunction) {
+  try {
+    const user = getAuthenticatedUser(req);
+    const data = await svc.getNotificationById(user.id, String(req.params.id));
+    return sendSuccess(res, data, "Notification fetched");
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function unreadCount(req: Request, res: Response, next: NextFunction) {
   try {
     const user = getAuthenticatedUser(req);

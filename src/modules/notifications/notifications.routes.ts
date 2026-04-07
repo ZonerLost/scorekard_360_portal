@@ -9,6 +9,7 @@ router.get("/unread-count", requireAuth, c.unreadCount);
 router.patch("/read-all", requireAuth, c.readAll);
 
 router.get("/", requireAuth, c.list);
+router.get("/:id", requireAuth, c.getOne);
 router.patch("/:id/read", requireAuth, c.readOne);
 router.delete("/:id", requireAuth, c.removeOne);
 router.delete("/", requireAuth, c.clearAll);

@@ -28,14 +28,20 @@
  *           type: string
  *           enum:
  *             - system
+ *             - system_update
  *             - program_update
  *             - provider_update
  *             - review_response
  *             - review_moderated
+ *             - review_submitted
  *             - verification_status
+ *             - verification_requested
  *             - link_request
  *             - link_accepted
  *             - account_status
+ *             - user_registered
+ *             - coach_application
+ *             - content_reported
  *     responses:
  *       200:
  *         description: Success
@@ -55,6 +61,8 @@
  *                           type: integer
  *                         total:
  *                           type: integer
+ *                         pages:
+ *                           type: integer
  *                         items:
  *                           type: array
  *                           items:
@@ -65,10 +73,80 @@
  *           application/json:
  *             schema:
  *               $ref: "#/components/schemas/ApiError"
- */
-
-/**
- * @openapi
+ *       422:
+ *         description: Validation error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
+ *
+ * /notifications/{id}:
+ *   get:
+ *     tags: [Notifications]
+ *     summary: Get notification details by id
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Success
+ *         content:
+ *           application/json:
+ *             schema:
+ *               allOf:
+ *                 - $ref: "#/components/schemas/ApiSuccess"
+ *                 - type: object
+ *                   properties:
+ *                     data:
+ *                       $ref: "#/components/schemas/Notification"
+ *       401:
+ *         description: Unauthorized
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
+ *       404:
+ *         description: Not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
+ *   delete:
+ *     tags: [Notifications]
+ *     summary: Delete a single notification
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Success
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiSuccess"
+ *       401:
+ *         description: Unauthorized
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
+ *       404:
+ *         description: Not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
+ *
  * /notifications/unread-count:
  *   get:
  *     tags: [Notifications]
@@ -97,10 +175,7 @@
  *           application/json:
  *             schema:
  *               $ref: "#/components/schemas/ApiError"
- */
-
-/**
- * @openapi
+ *
  * /notifications/read-all:
  *   patch:
  *     tags: [Notifications]
@@ -113,17 +188,24 @@
  *         content:
  *           application/json:
  *             schema:
- *               $ref: "#/components/schemas/ApiSuccess"
+ *               allOf:
+ *                 - $ref: "#/components/schemas/ApiSuccess"
+ *                 - type: object
+ *                   properties:
+ *                     data:
+ *                       type: object
+ *                       properties:
+ *                         success:
+ *                           type: boolean
+ *                         updatedCount:
+ *                           type: integer
  *       401:
  *         description: Unauthorized
  *         content:
  *           application/json:
  *             schema:
  *               $ref: "#/components/schemas/ApiError"
- */
-
-/**
- * @openapi
+ *
  * /notifications/{id}/read:
  *   patch:
  *     tags: [Notifications]
@@ -160,45 +242,7 @@
  *           application/json:
  *             schema:
  *               $ref: "#/components/schemas/ApiError"
- */
-
-/**
- * @openapi
- * /notifications/{id}:
- *   delete:
- *     tags: [Notifications]
- *     summary: Delete a single notification
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema:
- *           type: string
- *     responses:
- *       200:
- *         description: Success
- *         content:
- *           application/json:
- *             schema:
- *               $ref: "#/components/schemas/ApiSuccess"
- *       401:
- *         description: Unauthorized
- *         content:
- *           application/json:
- *             schema:
- *               $ref: "#/components/schemas/ApiError"
- *       404:
- *         description: Not found
- *         content:
- *           application/json:
- *             schema:
- *               $ref: "#/components/schemas/ApiError"
- */
-
-/**
- * @openapi
+ *
  * /notifications:
  *   delete:
  *     tags: [Notifications]
@@ -211,7 +255,17 @@
  *         content:
  *           application/json:
  *             schema:
- *               $ref: "#/components/schemas/ApiSuccess"
+ *               allOf:
+ *                 - $ref: "#/components/schemas/ApiSuccess"
+ *                 - type: object
+ *                   properties:
+ *                     data:
+ *                       type: object
+ *                       properties:
+ *                         deleted:
+ *                           type: boolean
+ *                         deletedCount:
+ *                           type: integer
  *       401:
  *         description: Unauthorized
  *         content:
