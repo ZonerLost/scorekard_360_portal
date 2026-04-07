@@ -10,7 +10,8 @@
       "Bash(curl -s -X POST http://localhost:4000/api/v1/auth/register -H \"Content-Type: application/json\" -d '{\"\"\"\"role\"\"\"\":\"\"\"\"vendor\"\"\"\",\"\"\"\"email\"\"\"\":\"\"\"\"test.vendor.0325@mailinator.com\"\"\"\",\"\"\"\"password\"\"\"\":\"\"\"\"Test@1234\"\"\"\"}')",
       "Bash(curl -s -X POST http://localhost:4000/api/v1/auth/register -H \"Content-Type: application/json\" -d '{\"\"\"\"role\"\"\"\":\"\"\"\"coach\"\"\"\",\"\"\"\"email\"\"\"\":\"\"\"\"test.coach.0325b@mailinator.com\"\"\"\",\"\"\"\"password\"\"\"\":\"\"\"\"Test@1234\"\"\"\"}')",
       "Bash(curl -s -X POST http://localhost:4000/api/v1/auth/register -H \"Content-Type: application/json\" -d '{\"\"\"\"role\"\"\"\":\"\"\"\"organization\"\"\"\",\"\"\"\"email\"\"\"\":\"\"\"\"test.org.0325b@mailinator.com\"\"\"\",\"\"\"\"password\"\"\"\":\"\"\"\"Test@1234\"\"\"\"}')",
-      "Bash(curl -s -X POST http://localhost:4000/api/v1/auth/register -H \"Content-Type: application/json\" -d '{\"\"\"\"role\"\"\"\":\"\"\"\"vendor\"\"\"\",\"\"\"\"email\"\"\"\":\"\"\"\"test.vendor.0325b@mailinator.com\"\"\"\",\"\"\"\"password\"\"\"\":\"\"\"\"Test@1234\"\"\"\"}')"
+      "Bash(curl -s -X POST http://localhost:4000/api/v1/auth/register -H \"Content-Type: application/json\" -d '{\"\"\"\"role\"\"\"\":\"\"\"\"vendor\"\"\"\",\"\"\"\"email\"\"\"\":\"\"\"\"test.vendor.0325b@mailinator.com\"\"\"\",\"\"\"\"password\"\"\"\":\"\"\"\"Test@1234\"\"\"\"}')",
+      "Skill(update-config)"
     ]
   }
 }
