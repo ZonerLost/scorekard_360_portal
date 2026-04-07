@@ -12,6 +12,7 @@ router.post("/bootstrap", c.bootstrap);
 router.use("/sponsors", sponsorsAdminRoutes);
 router.use("/content", contentAdminRoutes);
 
+router.get("/dashboard", requireAuth, requireRole("admin"), c.getDashboard);
 router.get("/users", requireAuth, requireRole("admin"), c.listUsers);
 router.get("/users/:id", requireAuth, requireRole("admin"), c.getUser);
 router.get(

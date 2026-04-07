@@ -4,6 +4,7 @@ import { sendSuccess } from "../../shared/utils/apiResponse";
 import * as adminService from "./admin.service";
 import type {
   AdminCoachesQuery,
+  AdminDashboardQuery,
   AdminDocumentsVerifyQuery,
   AdminSportsCategoriesSearchQuery,
   AdminProgramOwnersQuery,
@@ -30,6 +31,29 @@ function parsePositiveNumber(value: unknown): number | undefined {
   }
 
   return parsed;
+}
+
+function parseDashboardYear(value: unknown): number | undefined {
+  const parsed = parsePositiveNumber(value);
+  if (!parsed) return undefined;
+  if (parsed < 2000 || parsed > 2100) {
+    return undefined;
+  }
+  return Math.trunc(parsed);
+}
+
+function parseDashboardQuery(req: Request): AdminDashboardQuery {
+  const parseDashboardLimit = (value: unknown) => {
+    const parsed = parsePositiveNumber(value);
+    if (!parsed) return undefined;
+    return Math.min(20, Math.max(1, Math.trunc(parsed)));
+  };
+
+  return {
+    year: parseDashboardYear(req.query.year),
+    topLimit: parseDashboardLimit(req.query.topLimit),
+    activeLimit: parseDashboardLimit(req.query.activeLimit),
+  };
 }
 
 function parseUsersQuery(req: Request): AdminUsersQuery {
@@ -201,6 +225,12 @@ export async function bootstrap(req: Request, res: Response) {
   const { secret, email, password } = req.body;
   const data = await adminService.bootstrapAdmin(secret, email, password);
   return sendSuccess(res, data, "Admin created");
+}
+
+export async function getDashboard(req: Request, res: Response) {
+  const query = parseDashboardQuery(req);
+  const data = await adminService.getDashboard(query);
+  return sendSuccess(res, data, "Dashboard fetched");
 }
 
 export async function listUsers(req: Request, res: Response) {

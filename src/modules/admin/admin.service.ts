@@ -14,14 +14,17 @@ import {
   ParentUserModel,
   UserModel,
 } from "../users/user.model";
+import Review from "../reviews/review.model";
 import * as reviewsService from "../reviews/reviews.service";
 import { createNotification } from "../notifications/notifications.service";
 import Program from "../programs/program.model";
+import { ProgramFollowModel } from "../programs/programFollow.model";
 import Provider from "../providers/provider.model";
 import Watchlist from "../watchlist/watchlist.model";
 import Taxonomy from "./taxonomy.model";
 import type {
   AdminCoachesQuery,
+  AdminDashboardQuery,
   AdminDocumentsVerifyQuery,
   AdminSportsCategoriesSearchQuery,
   AdminTaxonomyKind,
@@ -1066,6 +1069,369 @@ async function countWatchlistByProgramIds(programIds: string[]) {
   );
 }
 
+const DASHBOARD_MONTH_LABELS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+function normalizeDashboardLimit(value: unknown, fallback: number) {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric) || numeric <= 0) {
+    return fallback;
+  }
+
+  return Math.min(20, Math.max(1, Math.trunc(numeric)));
+}
+
+function getDashboardYearRange(year: number) {
+  return {
+    start: new Date(Date.UTC(year, 0, 1, 0, 0, 0, 0)),
+    end: new Date(Date.UTC(year + 1, 0, 1, 0, 0, 0, 0)),
+  };
+}
+
+function getDashboardProgramSportLabel(program: any) {
+  const sport =
+    Array.isArray(program?.sports) && program.sports.length
+      ? program.sports[0]
+      : program?.sport;
+
+  return toTitleCase(sport);
+}
+
+function getDashboardProgramReviewsCount(program: any) {
+  return toSafeNumber(
+    program?.ratingAgg?.totalReviews ?? program?.ratingCount,
+    0,
+  );
+}
+
+function getDashboardProgramRating(program: any) {
+  return toSafeNumber(
+    program?.ratingAgg?.overallAvg ?? program?.ratingAvg,
+    0,
+  );
+}
+
+function mapDashboardProgramOwnerName(owner: any) {
+  if (!owner) return "";
+  return owner.role === "organization"
+    ? getOrganizationBusinessName(owner)
+    : buildDisplayName(owner);
+}
+
+function buildDashboardCards(stats: {
+  totalActiveUsers: number;
+  totalReviews: number;
+  verifiedRequests: number;
+  totalActiveServiceProviders: number;
+  pendingProgramRequests: number;
+  pendingVerifiedRequests: number;
+}) {
+  return [
+    {
+      key: "totalActiveUsers",
+      label: "Total Active Users",
+      value: stats.totalActiveUsers,
+      iconKey: "users" as const,
+    },
+    {
+      key: "totalReviews",
+      label: "Total Reviews",
+      value: stats.totalReviews,
+      iconKey: "reviews" as const,
+    },
+    {
+      key: "verifiedRequests",
+      label: "Verified Requests",
+      value: stats.verifiedRequests,
+      iconKey: "verified" as const,
+    },
+    {
+      key: "totalActiveServiceProviders",
+      label: "Total Active Service Providers",
+      value: stats.totalActiveServiceProviders,
+      iconKey: "providers" as const,
+    },
+    {
+      key: "pendingProgramRequests",
+      label: "Pending Program Requests",
+      value: stats.pendingProgramRequests,
+      iconKey: "programRequests" as const,
+    },
+    {
+      key: "pendingVerifiedRequests",
+      label: "Pending Verified Requests",
+      value: stats.pendingVerifiedRequests,
+      iconKey: "pendingVerify" as const,
+    },
+  ];
+}
+
+async function countDocumentVerificationRequestsByStatus(
+  status: "approved" | "pending",
+) {
+  const statusFilter = status === "pending" ? "pending" : "approved";
+
+  const [parentCount, athleteCount, coachCount, organizationCount] =
+    await Promise.all([
+      ParentUserModel.countDocuments({
+        "parent.verification.status": statusFilter,
+        "parent.verification.documentUrl": { $exists: true, $ne: null },
+      }),
+      AthleteUserModel.countDocuments({
+        "athlete.verification.status": statusFilter,
+        "athlete.verification.documentUrl": { $exists: true, $ne: null },
+      }),
+      CoachUserModel.countDocuments({
+        "coach.verification.status": statusFilter,
+        "coach.verification.documentUrl": { $exists: true, $ne: null },
+      }),
+      OrganizationUserModel.countDocuments({
+        "organization.verification.status": statusFilter,
+        "organization.verification.documentUrl": { $exists: true, $ne: null },
+      }),
+    ]);
+
+  return (
+    toSafeNumber(parentCount) +
+    toSafeNumber(athleteCount) +
+    toSafeNumber(coachCount) +
+    toSafeNumber(organizationCount)
+  );
+}
+
+async function countDistinctFollowersByProgramIds(programIds: string[]) {
+  const objectIds = programIds
+    .filter((programId) => mongoose.isValidObjectId(programId))
+    .map((programId) => new mongoose.Types.ObjectId(programId));
+
+  if (!objectIds.length) {
+    return new Map<string, number>();
+  }
+
+  const [programFollowPairs, watchlistFollowPairs] = await Promise.all([
+    ProgramFollowModel.aggregate([
+      { $match: { programId: { $in: objectIds } } },
+      {
+        $group: {
+          _id: {
+            programId: "$programId",
+            userId: "$userId",
+          },
+        },
+      },
+    ]),
+    Watchlist.aggregate([
+      {
+        $match: {
+          targetType: "program",
+          kind: "follow",
+          targetId: { $in: objectIds },
+        },
+      },
+      {
+        $group: {
+          _id: {
+            programId: "$targetId",
+            userId: "$userId",
+          },
+        },
+      },
+    ]),
+  ]);
+
+  const counts = new Map<string, Set<string>>();
+
+  const appendPair = (pair: any) => {
+    const programId = String(pair?._id?.programId || "");
+    const userId = String(pair?._id?.userId || "");
+    if (!programId || !userId) return;
+
+    const existing = counts.get(programId) || new Set<string>();
+    existing.add(userId);
+    counts.set(programId, existing);
+  };
+
+  programFollowPairs.forEach(appendPair);
+  watchlistFollowPairs.forEach(appendPair);
+
+  return new Map<string, number>(
+    Array.from(counts.entries()).map(([programId, users]) => [
+      programId,
+      users.size,
+    ]),
+  );
+}
+
+async function getDashboardReviewTrends(year: number) {
+  const { start, end } = getDashboardYearRange(year);
+
+  const rows = await Review.aggregate([
+    {
+      $match: {
+        deletedAt: null,
+        createdAt: {
+          $gte: start,
+          $lt: end,
+        },
+      },
+    },
+    {
+      $group: {
+        _id: { $month: "$createdAt" },
+        count: { $sum: 1 },
+      },
+    },
+  ]);
+
+  const monthlyCounts = new Map<number, number>(
+    rows.map((row: any) => [toSafeNumber(row._id), toSafeNumber(row.count)]),
+  );
+
+  return DASHBOARD_MONTH_LABELS.map((month, index) => ({
+    month,
+    value: monthlyCounts.get(index + 1) || 0,
+  }));
+}
+
+async function getDashboardTopRatedPrograms(limit: number) {
+  const programs = await Program.find({
+    status: "published",
+    $or: [
+      { "ratingAgg.totalReviews": { $gt: 0 } },
+      { ratingCount: { $gt: 0 } },
+    ],
+  })
+    .sort({
+      "ratingAgg.overallAvg": -1,
+      ratingAvg: -1,
+      "ratingAgg.totalReviews": -1,
+      ratingCount: -1,
+      followersCount: -1,
+      updatedAt: -1,
+    })
+    .limit(limit)
+    .select({
+      ownerId: 1,
+      name: 1,
+      sports: 1,
+      sport: 1,
+      ratingAgg: 1,
+      ratingAvg: 1,
+      ratingCount: 1,
+      followersCount: 1,
+    })
+    .lean();
+
+  const ownerIds = Array.from(
+    new Set(programs.map((program: any) => String(program.ownerId || "")).filter(Boolean)),
+  );
+
+  const owners = ownerIds.length
+    ? await UserModel.find({ _id: { $in: ownerIds } })
+        .select({
+          role: 1,
+          email: 1,
+          firstName: 1,
+          lastName: 1,
+          displayName: 1,
+          organization: 1,
+        })
+        .lean()
+    : [];
+
+  const ownerMap = new Map<string, any>(
+    owners.map((owner: any) => [String(owner._id), owner]),
+  );
+
+  return programs.map((program: any) => ({
+    id: String(program._id),
+    programName: program.name || "",
+    rating: getDashboardProgramRating(program),
+    reviews: getDashboardProgramReviewsCount(program),
+    category: getDashboardProgramSportLabel(program),
+    owner: mapDashboardProgramOwnerName(ownerMap.get(String(program.ownerId))) || "Unknown",
+  }));
+}
+
+async function getDashboardMostActivePrograms(limit: number) {
+  const candidateLimit = Math.max(limit * 6, 25);
+
+  const programs = await Program.find({ status: "published" })
+    .sort({
+      "ratingAgg.totalReviews": -1,
+      ratingCount: -1,
+      followersCount: -1,
+      lastActivityAt: -1,
+      profileViews: -1,
+    })
+    .limit(candidateLimit)
+    .select({
+      name: 1,
+      ratingAgg: 1,
+      ratingCount: 1,
+      followersCount: 1,
+      profileViews: 1,
+      lastActivityAt: 1,
+    })
+    .lean();
+
+  const followerCounts = await countDistinctFollowersByProgramIds(
+    programs.map((program: any) => String(program._id)),
+  );
+
+  return programs
+    .map((program: any) => {
+      const dedupedFollowers = followerCounts.get(String(program._id)) || 0;
+      const followers = Math.max(
+        dedupedFollowers,
+        toSafeNumber(program.followersCount, 0),
+      );
+      const reviews = getDashboardProgramReviewsCount(program);
+      const score =
+        followers + reviews * 5 + toSafeNumber(program.profileViews, 0) * 0.05;
+
+      return {
+        id: String(program._id),
+        programName: program.name || "",
+        reviews,
+        followers,
+        _score: score,
+        _lastActivityAt: program.lastActivityAt
+          ? new Date(program.lastActivityAt).getTime()
+          : 0,
+      };
+    })
+    .sort((left, right) => {
+      if (right._score !== left._score) {
+        return right._score - left._score;
+      }
+
+      if (right.followers !== left.followers) {
+        return right.followers - left.followers;
+      }
+
+      if (right.reviews !== left.reviews) {
+        return right.reviews - left.reviews;
+      }
+
+      return right._lastActivityAt - left._lastActivityAt;
+    })
+    .slice(0, limit)
+    .map(({ _score, _lastActivityAt, ...program }) => program);
+}
+
 async function mapProgramOwnerSummary(user: any, programsCount = 0) {
   return {
     id: String(user._id),
@@ -1166,6 +1532,59 @@ export async function bootstrapAdmin(
   });
 
   return { adminId: String(admin._id) };
+}
+
+export async function getDashboard(query: AdminDashboardQuery = {}) {
+  const year = Number.isFinite(Number(query.year))
+    ? Math.trunc(Number(query.year))
+    : new Date().getUTCFullYear();
+  const topLimit = normalizeDashboardLimit(query.topLimit, 6);
+  const activeLimit = normalizeDashboardLimit(query.activeLimit, 5);
+
+  const [
+    totalActiveUsers,
+    totalReviews,
+    verifiedRequests,
+    totalActiveServiceProviders,
+    pendingProgramRequests,
+    pendingVerifiedRequests,
+    reviewTrends,
+    topRatedPrograms,
+    mostActivePrograms,
+  ] = await Promise.all([
+    UserModel.countDocuments({
+      role: { $ne: "admin" },
+      isActive: true,
+      suspendedAt: null,
+    }),
+    Review.countDocuments({ deletedAt: null }),
+    countDocumentVerificationRequestsByStatus("approved"),
+    Provider.countDocuments({ status: "published" }),
+    Program.countDocuments({ status: "published", verified: false }),
+    countDocumentVerificationRequestsByStatus("pending"),
+    getDashboardReviewTrends(year),
+    getDashboardTopRatedPrograms(topLimit),
+    getDashboardMostActivePrograms(activeLimit),
+  ]);
+
+  const stats = {
+    totalActiveUsers: toSafeNumber(totalActiveUsers),
+    totalReviews: toSafeNumber(totalReviews),
+    verifiedRequests: toSafeNumber(verifiedRequests),
+    totalActiveServiceProviders: toSafeNumber(totalActiveServiceProviders),
+    pendingProgramRequests: toSafeNumber(pendingProgramRequests),
+    pendingVerifiedRequests: toSafeNumber(pendingVerifiedRequests),
+  };
+
+  return {
+    year,
+    generatedAt: new Date(),
+    cards: buildDashboardCards(stats),
+    stats,
+    reviewTrends,
+    topRatedPrograms,
+    mostActivePrograms,
+  };
 }
 
 export async function listUsers(query: AdminUsersQuery = {}) {

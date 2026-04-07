@@ -43,6 +43,45 @@
 
 /**
  * @openapi
+ * /admin/dashboard:
+ *   get:
+ *     tags: [Admin]
+ *     summary: Get admin dashboard analytics
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: year
+ *         schema:
+ *           type: integer
+ *           example: 2026
+ *       - in: query
+ *         name: topLimit
+ *         schema:
+ *           type: integer
+ *           example: 6
+ *       - in: query
+ *         name: activeLimit
+ *         schema:
+ *           type: integer
+ *           example: 5
+ *     responses:
+ *       200:
+ *         description: Success
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiSuccess"
+ *       401:
+ *         description: Unauthorized
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
+ */
+
+/**
+ * @openapi
  * /admin/users:
  *   get:
  *     tags: [Admin]

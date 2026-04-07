@@ -5,6 +5,12 @@ export type ChangeUserRoleDTO = {
   role: Role;
 };
 
+export type AdminDashboardQuery = {
+  year?: number;
+  topLimit?: number;
+  activeLimit?: number;
+};
+
 export type AdminUserStatus = "active" | "inactive";
 export type AdminUserDocumentStatus = "approved" | "rejected" | "pending";
 
