@@ -1742,6 +1742,14 @@ export async function getDocumentVerifyDetails(id: string) {
     );
   }
 
+  if (!hasVerificationDocument(user)) {
+    throw new AppError(
+      "No verification document has been submitted",
+      404,
+      ERRORS.NOT_FOUND,
+    );
+  }
+
   return mapDocumentsVerifyDetails(user);
 }
 

@@ -8,7 +8,8 @@
     "start": "node dist/server.js",
     "create:admin": "node scripts/create-admin.js",
     "seed:notifications": "node scripts/seed-notifications.js",
-    "seed:sponsors": "node scripts/seed-sponsors.js"
+    "seed:sponsors": "node scripts/seed-sponsors.js",
+    "seed:documents-verify": "node scripts/seed-documents-verify.js"
   },
   "keywords": [],
   "author": "",
