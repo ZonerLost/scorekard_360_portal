@@ -4,6 +4,7 @@ export type UploadFolder =
   | "highlights"
   | "reviews"
   | "programs"
+  | "sponsors"
   | "misc";
 
 export type PresignUploadRequest = {
