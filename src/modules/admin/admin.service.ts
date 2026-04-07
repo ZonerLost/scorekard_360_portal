@@ -17,16 +17,24 @@ import {
 import * as reviewsService from "../reviews/reviews.service";
 import { createNotification } from "../notifications/notifications.service";
 import Program from "../programs/program.model";
+import Provider from "../providers/provider.model";
 import Watchlist from "../watchlist/watchlist.model";
+import Taxonomy from "./taxonomy.model";
 import type {
   AdminCoachesQuery,
   AdminDocumentsVerifyQuery,
+  AdminSportsCategoriesSearchQuery,
+  AdminTaxonomyKind,
   AdminProgramOwnersQuery,
   AdminProgramReviewsQuery,
   AdminUserDocumentStatus,
   AdminUsersQuery,
+  CreateAdminAgeGroupDTO,
+  CreateAdminSportDTO,
   ModerationQueueQuery,
+  UpdateAdminAgeGroupDTO,
   UpdateAdminDocumentVerificationDTO,
+  UpdateAdminSportDTO,
 } from "./admin.types";
 
 const roleSet = new Set<string>(ROLES);
@@ -61,6 +69,372 @@ function toTitleCase(value: unknown) {
     .filter(Boolean)
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
     .join(" ");
+}
+
+function normalizeTaxonomyName(value: unknown) {
+  return normalizeText(value).toLowerCase();
+}
+
+function requireNormalizedText(value: unknown, fieldName: string, max = 120) {
+  const normalized = normalizeText(value);
+  if (!normalized) {
+    throw new AppError(
+      `${fieldName} is required`,
+      422,
+      ERRORS.VALIDATION_ERROR,
+    );
+  }
+
+  if (normalized.length > max) {
+    throw new AppError(
+      `${fieldName} must be at most ${max} characters`,
+      422,
+      ERRORS.VALIDATION_ERROR,
+    );
+  }
+
+  return normalized;
+}
+
+function normalizeMongoStringExpression(expression: unknown) {
+  return {
+    $toLower: {
+      $trim: {
+        input: { $ifNull: [expression, ""] },
+      },
+    },
+  };
+}
+
+function buildExactCaseInsensitiveRegex(value: string) {
+  return new RegExp(`^${escapeRegex(normalizeText(value))}$`, "i");
+}
+
+function buildReplaceArrayValuePipeline(
+  fieldPath: string,
+  oldNormalized: string,
+  nextValue: string,
+) {
+  return [
+    {
+      $set: {
+        [fieldPath]: {
+          $map: {
+            input: { $ifNull: [`$${fieldPath}`, []] },
+            as: "value",
+            in: {
+              $cond: [
+                {
+                  $eq: [
+                    normalizeMongoStringExpression("$$value"),
+                    oldNormalized,
+                  ],
+                },
+                nextValue,
+                "$$value",
+              ],
+            },
+          },
+        },
+      },
+    },
+  ];
+}
+
+function buildReplaceScalarValuePipeline(
+  fieldPath: string,
+  oldNormalized: string,
+  nextValue: string,
+) {
+  return [
+    {
+      $set: {
+        [fieldPath]: {
+          $cond: [
+            {
+              $eq: [
+                normalizeMongoStringExpression(`$${fieldPath}`),
+                oldNormalized,
+              ],
+            },
+            nextValue,
+            `$${fieldPath}`,
+          ],
+        },
+      },
+    },
+  ];
+}
+
+async function runInTransaction<T>(
+  runner: (session: mongoose.ClientSession) => Promise<T>,
+) {
+  const session = await mongoose.startSession();
+  try {
+    let result!: T;
+    await session.withTransaction(async () => {
+      result = await runner(session);
+    });
+    return result;
+  } finally {
+    await session.endSession();
+  }
+}
+
+function mapTaxonomySearchFilter(
+  kind: AdminTaxonomyKind,
+  query: AdminSportsCategoriesSearchQuery = {},
+) {
+  const clauses: Record<string, unknown>[] = [
+    { kind },
+    { deletedAt: null },
+  ];
+
+  if (query.q) {
+    const rx = new RegExp(escapeRegex(normalizeText(query.q)), "i");
+    clauses.push(
+      kind === "sport"
+        ? {
+            $or: [{ name: rx }, { icon: rx }, { description: rx }],
+          }
+        : {
+            name: rx,
+          },
+    );
+  }
+
+  if (clauses.length === 1) {
+    return clauses[0];
+  }
+
+  return { $and: clauses };
+}
+
+async function countProgramsByNormalizedSports(normalizedNames: string[]) {
+  const targets = Array.from(
+    new Set(normalizedNames.map((value) => normalizeTaxonomyName(value)).filter(Boolean)),
+  );
+
+  if (!targets.length) {
+    return new Map<string, number>();
+  }
+
+  const rows = await Program.aggregate([
+    {
+      $project: {
+        values: {
+          $setUnion: [
+            {
+              $map: {
+                input: { $ifNull: ["$sports", []] },
+                as: "value",
+                in: normalizeMongoStringExpression("$$value"),
+              },
+            },
+            {
+              $let: {
+                vars: {
+                  single: normalizeMongoStringExpression("$sport"),
+                },
+                in: {
+                  $cond: [
+                    { $ne: ["$$single", ""] },
+                    ["$$single"],
+                    [],
+                  ],
+                },
+              },
+            },
+          ],
+        },
+      },
+    },
+    { $unwind: "$values" },
+    { $match: { values: { $in: targets } } },
+    { $group: { _id: "$values", count: { $sum: 1 } } },
+  ]);
+
+  return new Map<string, number>(
+    rows.map((row: any) => [String(row._id), toSafeNumber(row.count)]),
+  );
+}
+
+async function countProgramsByNormalizedAgeGroups(normalizedNames: string[]) {
+  const targets = Array.from(
+    new Set(normalizedNames.map((value) => normalizeTaxonomyName(value)).filter(Boolean)),
+  );
+
+  if (!targets.length) {
+    return new Map<string, number>();
+  }
+
+  const rows = await Program.aggregate([
+    {
+      $project: {
+        values: {
+          $map: {
+            input: { $ifNull: ["$ageGroups", []] },
+            as: "value",
+            in: normalizeMongoStringExpression("$$value"),
+          },
+        },
+      },
+    },
+    { $unwind: "$values" },
+    { $match: { values: { $in: targets } } },
+    { $group: { _id: "$values", count: { $sum: 1 } } },
+  ]);
+
+  return new Map<string, number>(
+    rows.map((row: any) => [String(row._id), toSafeNumber(row.count)]),
+  );
+}
+
+async function mapSportTaxonomyItem(item: any, programsCount = 0) {
+  return {
+    id: String(item._id),
+    name: item.name || "",
+    icon: item.icon || "",
+    description: item.description || "",
+    isActive: !!item.isActive,
+    programsCount,
+  };
+}
+
+async function mapAgeGroupTaxonomyItem(item: any, programsCount = 0) {
+  return {
+    id: String(item._id),
+    label: item.name || "",
+    isActive: !!item.isActive,
+    programsCount,
+  };
+}
+
+async function getTaxonomyDocById(
+  id: string,
+  kind: AdminTaxonomyKind,
+  session?: mongoose.ClientSession,
+) {
+  if (!mongoose.isValidObjectId(id)) {
+    throw new AppError(
+      `${kind} id is invalid`,
+      422,
+      ERRORS.VALIDATION_ERROR,
+    );
+  }
+
+  const doc: any = await Taxonomy.findOne({
+    _id: new mongoose.Types.ObjectId(id),
+    kind,
+    deletedAt: null,
+  }).session(session || null);
+
+  if (!doc) {
+    throw new AppError(
+      `${kind === "sport" ? "Sport" : "Age group"} not found`,
+      404,
+      ERRORS.NOT_FOUND,
+    );
+  }
+
+  return doc;
+}
+
+async function getMappedTaxonomyById(id: string, kind: AdminTaxonomyKind) {
+  const doc = await getTaxonomyDocById(id, kind);
+  const normalized = normalizeTaxonomyName(doc.name);
+
+  const counts =
+    kind === "sport"
+      ? await countProgramsByNormalizedSports([normalized])
+      : await countProgramsByNormalizedAgeGroups([normalized]);
+
+  return kind === "sport"
+    ? mapSportTaxonomyItem(doc.toObject(), counts.get(normalized) || 0)
+    : mapAgeGroupTaxonomyItem(doc.toObject(), counts.get(normalized) || 0);
+}
+
+function throwDuplicateTaxonomyError(kind: AdminTaxonomyKind) {
+  throw new AppError(
+    `${kind === "sport" ? "Sport" : "Age group"} already exists`,
+    409,
+    ERRORS.CONFLICT,
+  );
+}
+
+async function cascadeSportRename(
+  oldName: string,
+  oldNormalized: string,
+  nextName: string,
+  session: mongoose.ClientSession,
+) {
+  const exactRegex = buildExactCaseInsensitiveRegex(oldName);
+
+  await Promise.all([
+    Program.updateMany(
+      {
+        $or: [
+          { sports: exactRegex },
+          { sport: exactRegex },
+          { "headCoach.sport": exactRegex },
+        ],
+      },
+      buildReplaceArrayValuePipeline("sports", oldNormalized, nextName),
+      { session },
+    ),
+    Program.updateMany(
+      { sport: exactRegex },
+      buildReplaceScalarValuePipeline("sport", oldNormalized, nextName),
+      { session },
+    ),
+    Program.updateMany(
+      { "headCoach.sport": exactRegex },
+      buildReplaceScalarValuePipeline("headCoach.sport", oldNormalized, nextName),
+      { session },
+    ),
+    Provider.updateMany(
+      { sports: exactRegex },
+      buildReplaceArrayValuePipeline("sports", oldNormalized, nextName),
+      { session },
+    ),
+    ParentUserModel.updateMany(
+      { "parent.sportInterests": exactRegex },
+      buildReplaceArrayValuePipeline("parent.sportInterests", oldNormalized, nextName),
+      { session },
+    ),
+    AthleteUserModel.updateMany(
+      { "athlete.sport": exactRegex },
+      buildReplaceScalarValuePipeline("athlete.sport", oldNormalized, nextName),
+      { session },
+    ),
+    CoachUserModel.updateMany(
+      { "coach.sports": exactRegex },
+      buildReplaceArrayValuePipeline("coach.sports", oldNormalized, nextName),
+      { session },
+    ),
+  ]);
+}
+
+async function cascadeAgeGroupRename(
+  oldName: string,
+  oldNormalized: string,
+  nextName: string,
+  session: mongoose.ClientSession,
+) {
+  const exactRegex = buildExactCaseInsensitiveRegex(oldName);
+
+  await Promise.all([
+    Program.updateMany(
+      { ageGroups: exactRegex },
+      buildReplaceArrayValuePipeline("ageGroups", oldNormalized, nextName),
+      { session },
+    ),
+    Provider.updateMany(
+      { ageGroups: exactRegex },
+      buildReplaceArrayValuePipeline("ageGroups", oldNormalized, nextName),
+      { session },
+    ),
+  ]);
 }
 
 function buildDisplayName(user: any) {
@@ -1016,6 +1390,247 @@ export async function updateDocumentVerifyStatus(
   }
 
   return getDocumentVerifyDetails(id);
+}
+
+export async function listSportsCategories(
+  query: AdminSportsCategoriesSearchQuery = {},
+) {
+  const items = await Taxonomy.find(mapTaxonomySearchFilter("sport", query))
+    .sort({ isActive: -1, name: 1, createdAt: 1 })
+    .lean();
+
+  const counts = await countProgramsByNormalizedSports(
+    items.map((item: any) => item.normalizedName || item.name),
+  );
+
+  return {
+    total: items.length,
+    items: await Promise.all(
+      items.map((item: any) =>
+        mapSportTaxonomyItem(
+          item,
+          counts.get(normalizeTaxonomyName(item.normalizedName || item.name)) || 0,
+        ),
+      ),
+    ),
+  };
+}
+
+export async function createSportCategory(
+  adminUserId: string,
+  dto: CreateAdminSportDTO,
+) {
+  const name = requireNormalizedText(dto.name, "name", 80);
+  const icon = requireNormalizedText(dto.icon, "icon", 24);
+  const description = requireNormalizedText(dto.description, "description", 500);
+  const normalizedName = normalizeTaxonomyName(name);
+  const adminId = new mongoose.Types.ObjectId(adminUserId);
+
+  try {
+    const doc = await Taxonomy.create({
+      kind: "sport",
+      name,
+      normalizedName,
+      icon,
+      description,
+      isActive: dto.isActive ?? true,
+      createdBy: adminId,
+      updatedBy: adminId,
+    });
+
+    return mapSportTaxonomyItem(doc.toObject(), 0);
+  } catch (err: any) {
+    if (err?.code === 11000) {
+      throwDuplicateTaxonomyError("sport");
+    }
+    throw err;
+  }
+}
+
+export async function updateSportCategory(
+  adminUserId: string,
+  id: string,
+  dto: UpdateAdminSportDTO,
+) {
+  if (
+    dto.name === undefined &&
+    dto.icon === undefined &&
+    dto.description === undefined &&
+    dto.isActive === undefined
+  ) {
+    throw new AppError(
+      "At least one sport field is required",
+      422,
+      ERRORS.VALIDATION_ERROR,
+    );
+  }
+
+  try {
+    return await runInTransaction(async (session) => {
+      const doc = await getTaxonomyDocById(id, "sport", session);
+      const currentName = doc.name;
+      const nextName =
+        dto.name !== undefined
+          ? requireNormalizedText(dto.name, "name", 80)
+          : currentName;
+      const nameChanged = nextName !== currentName;
+
+      doc.name = nextName;
+      doc.normalizedName = normalizeTaxonomyName(nextName);
+      if (dto.icon !== undefined) {
+        doc.icon = requireNormalizedText(dto.icon, "icon", 24);
+      }
+      if (dto.description !== undefined) {
+        doc.description = requireNormalizedText(
+          dto.description,
+          "description",
+          500,
+        );
+      }
+      if (dto.isActive !== undefined) {
+        doc.isActive = !!dto.isActive;
+      }
+      doc.updatedBy = new mongoose.Types.ObjectId(adminUserId);
+
+      await doc.save({ session });
+
+      if (nameChanged) {
+        await cascadeSportRename(
+          currentName,
+          normalizeTaxonomyName(currentName),
+          nextName,
+          session,
+        );
+      }
+
+      return doc;
+    }).then(() => getMappedTaxonomyById(id, "sport"));
+  } catch (err: any) {
+    if (err?.code === 11000) {
+      throwDuplicateTaxonomyError("sport");
+    }
+    throw err;
+  }
+}
+
+export async function deleteSportCategory(adminUserId: string, id: string) {
+  const doc = await getTaxonomyDocById(id, "sport");
+  doc.deletedAt = new Date();
+  doc.updatedBy = new mongoose.Types.ObjectId(adminUserId);
+  await doc.save();
+
+  return { deleted: true, id: String(doc._id) };
+}
+
+export async function listAgeGroupsCategories(
+  query: AdminSportsCategoriesSearchQuery = {},
+) {
+  const items = await Taxonomy.find(mapTaxonomySearchFilter("ageGroup", query))
+    .sort({ isActive: -1, name: 1, createdAt: 1 })
+    .lean();
+
+  const counts = await countProgramsByNormalizedAgeGroups(
+    items.map((item: any) => item.normalizedName || item.name),
+  );
+
+  return {
+    total: items.length,
+    items: await Promise.all(
+      items.map((item: any) =>
+        mapAgeGroupTaxonomyItem(
+          item,
+          counts.get(normalizeTaxonomyName(item.normalizedName || item.name)) || 0,
+        ),
+      ),
+    ),
+  };
+}
+
+export async function createAgeGroupCategory(
+  adminUserId: string,
+  dto: CreateAdminAgeGroupDTO,
+) {
+  const label = requireNormalizedText(dto.label, "label", 40);
+  const normalizedName = normalizeTaxonomyName(label);
+  const adminId = new mongoose.Types.ObjectId(adminUserId);
+
+  try {
+    const doc = await Taxonomy.create({
+      kind: "ageGroup",
+      name: label,
+      normalizedName,
+      isActive: dto.isActive ?? true,
+      createdBy: adminId,
+      updatedBy: adminId,
+    });
+
+    return mapAgeGroupTaxonomyItem(doc.toObject(), 0);
+  } catch (err: any) {
+    if (err?.code === 11000) {
+      throwDuplicateTaxonomyError("ageGroup");
+    }
+    throw err;
+  }
+}
+
+export async function updateAgeGroupCategory(
+  adminUserId: string,
+  id: string,
+  dto: UpdateAdminAgeGroupDTO,
+) {
+  if (dto.label === undefined && dto.isActive === undefined) {
+    throw new AppError(
+      "At least one age group field is required",
+      422,
+      ERRORS.VALIDATION_ERROR,
+    );
+  }
+
+  try {
+    return await runInTransaction(async (session) => {
+      const doc = await getTaxonomyDocById(id, "ageGroup", session);
+      const currentName = doc.name;
+      const nextName =
+        dto.label !== undefined
+          ? requireNormalizedText(dto.label, "label", 40)
+          : currentName;
+      const nameChanged = nextName !== currentName;
+
+      doc.name = nextName;
+      doc.normalizedName = normalizeTaxonomyName(nextName);
+      if (dto.isActive !== undefined) {
+        doc.isActive = !!dto.isActive;
+      }
+      doc.updatedBy = new mongoose.Types.ObjectId(adminUserId);
+
+      await doc.save({ session });
+
+      if (nameChanged) {
+        await cascadeAgeGroupRename(
+          currentName,
+          normalizeTaxonomyName(currentName),
+          nextName,
+          session,
+        );
+      }
+
+      return doc;
+    }).then(() => getMappedTaxonomyById(id, "ageGroup"));
+  } catch (err: any) {
+    if (err?.code === 11000) {
+      throwDuplicateTaxonomyError("ageGroup");
+    }
+    throw err;
+  }
+}
+
+export async function deleteAgeGroupCategory(adminUserId: string, id: string) {
+  const doc = await getTaxonomyDocById(id, "ageGroup");
+  doc.deletedAt = new Date();
+  doc.updatedBy = new mongoose.Types.ObjectId(adminUserId);
+  await doc.save();
+
+  return { deleted: true, id: String(doc._id) };
 }
 
 export async function listProgramOwners(query: AdminProgramOwnersQuery = {}) {

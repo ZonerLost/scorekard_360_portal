@@ -32,6 +32,28 @@ export type UpdateAdminDocumentVerificationDTO = {
   notes?: string;
 };
 
+export type AdminTaxonomyKind = "sport" | "ageGroup";
+
+export type AdminSportsCategoriesSearchQuery = {
+  q?: string;
+};
+
+export type CreateAdminSportDTO = {
+  name: string;
+  icon: string;
+  description: string;
+  isActive?: boolean;
+};
+
+export type UpdateAdminSportDTO = Partial<CreateAdminSportDTO>;
+
+export type CreateAdminAgeGroupDTO = {
+  label: string;
+  isActive?: boolean;
+};
+
+export type UpdateAdminAgeGroupDTO = Partial<CreateAdminAgeGroupDTO>;
+
 export type AdminProgramOwnersQuery = {
   page?: number;
   limit?: number;

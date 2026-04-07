@@ -5,12 +5,17 @@ import * as adminService from "./admin.service";
 import type {
   AdminCoachesQuery,
   AdminDocumentsVerifyQuery,
+  AdminSportsCategoriesSearchQuery,
   AdminProgramOwnersQuery,
   AdminProgramReviewsQuery,
   AdminUsersQuery,
   ChangeUserRoleDTO,
+  CreateAdminAgeGroupDTO,
+  CreateAdminSportDTO,
   ModerationQueueQuery,
+  UpdateAdminAgeGroupDTO,
   UpdateAdminDocumentVerificationDTO,
+  UpdateAdminSportDTO,
 } from "./admin.types";
 import { ROLES } from "../../shared/constants/roles";
 
@@ -185,6 +190,13 @@ function parseModerationQueueQuery(req: Request): ModerationQueueQuery {
   };
 }
 
+function parseSportsCategoriesQuery(
+  req: Request,
+): AdminSportsCategoriesSearchQuery {
+  const q = String(req.query.q || "").trim();
+  return { q: q || undefined };
+}
+
 export async function bootstrap(req: Request, res: Response) {
   const { secret, email, password } = req.body;
   const data = await adminService.bootstrapAdmin(secret, email, password);
@@ -248,6 +260,72 @@ export async function updateDocumentVerify(req: Request, res: Response) {
     dto.notes,
   );
   return sendSuccess(res, data, "Document verification updated");
+}
+
+export async function listSportsCategories(req: Request, res: Response) {
+  const query = parseSportsCategoriesQuery(req);
+  const data = await adminService.listSportsCategories(query);
+  return sendSuccess(res, data, "Sports fetched");
+}
+
+export async function createSportCategory(req: Request, res: Response) {
+  const user = getAuthenticatedUser(req);
+  const dto = req.body as CreateAdminSportDTO;
+  const data = await adminService.createSportCategory(user.id, dto);
+  return sendSuccess(res, data, "Sport created", 201);
+}
+
+export async function updateSportCategory(req: Request, res: Response) {
+  const user = getAuthenticatedUser(req);
+  const dto = req.body as UpdateAdminSportDTO;
+  const data = await adminService.updateSportCategory(
+    user.id,
+    String(req.params.id),
+    dto,
+  );
+  return sendSuccess(res, data, "Sport updated");
+}
+
+export async function deleteSportCategory(req: Request, res: Response) {
+  const user = getAuthenticatedUser(req);
+  const data = await adminService.deleteSportCategory(
+    user.id,
+    String(req.params.id),
+  );
+  return sendSuccess(res, data, "Sport deleted");
+}
+
+export async function listAgeGroupsCategories(req: Request, res: Response) {
+  const query = parseSportsCategoriesQuery(req);
+  const data = await adminService.listAgeGroupsCategories(query);
+  return sendSuccess(res, data, "Age groups fetched");
+}
+
+export async function createAgeGroupCategory(req: Request, res: Response) {
+  const user = getAuthenticatedUser(req);
+  const dto = req.body as CreateAdminAgeGroupDTO;
+  const data = await adminService.createAgeGroupCategory(user.id, dto);
+  return sendSuccess(res, data, "Age group created", 201);
+}
+
+export async function updateAgeGroupCategory(req: Request, res: Response) {
+  const user = getAuthenticatedUser(req);
+  const dto = req.body as UpdateAdminAgeGroupDTO;
+  const data = await adminService.updateAgeGroupCategory(
+    user.id,
+    String(req.params.id),
+    dto,
+  );
+  return sendSuccess(res, data, "Age group updated");
+}
+
+export async function deleteAgeGroupCategory(req: Request, res: Response) {
+  const user = getAuthenticatedUser(req);
+  const data = await adminService.deleteAgeGroupCategory(
+    user.id,
+    String(req.params.id),
+  );
+  return sendSuccess(res, data, "Age group deleted");
 }
 
 export async function listProgramReviews(req: Request, res: Response) {

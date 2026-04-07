@@ -33,6 +33,54 @@ router.patch(
   c.updateDocumentVerify,
 );
 router.get(
+  "/sports-categories/sports",
+  requireAuth,
+  requireRole("admin"),
+  c.listSportsCategories,
+);
+router.post(
+  "/sports-categories/sports",
+  requireAuth,
+  requireRole("admin"),
+  c.createSportCategory,
+);
+router.patch(
+  "/sports-categories/sports/:id",
+  requireAuth,
+  requireRole("admin"),
+  c.updateSportCategory,
+);
+router.delete(
+  "/sports-categories/sports/:id",
+  requireAuth,
+  requireRole("admin"),
+  c.deleteSportCategory,
+);
+router.get(
+  "/sports-categories/age-groups",
+  requireAuth,
+  requireRole("admin"),
+  c.listAgeGroupsCategories,
+);
+router.post(
+  "/sports-categories/age-groups",
+  requireAuth,
+  requireRole("admin"),
+  c.createAgeGroupCategory,
+);
+router.patch(
+  "/sports-categories/age-groups/:id",
+  requireAuth,
+  requireRole("admin"),
+  c.updateAgeGroupCategory,
+);
+router.delete(
+  "/sports-categories/age-groups/:id",
+  requireAuth,
+  requireRole("admin"),
+  c.deleteAgeGroupCategory,
+);
+router.get(
   "/program-owners",
   requireAuth,
   requireRole("admin"),
