@@ -1590,7 +1590,7 @@ export async function getDashboard(query: AdminDashboardQuery = {}) {
 
 export async function listUsers(query: AdminUsersQuery = {}) {
   const page = Math.max(1, Number(query.page || 1));
-  const limit = Math.min(50, Math.max(1, Number(query.limit || 20)));
+  const limit = Math.min(50, Math.max(1, Number(query.limit || 10)));
   const skip = (page - 1) * limit;
   const filter = buildUsersFilter(query);
 
@@ -1671,7 +1671,7 @@ export async function listDocumentsVerify(
   query: AdminDocumentsVerifyQuery = {},
 ) {
   const page = Math.max(1, Number(query.page || 1));
-  const limit = Math.min(50, Math.max(1, Number(query.limit || 20)));
+  const limit = Math.min(50, Math.max(1, Number(query.limit || 10)));
   const skip = (page - 1) * limit;
   const filter = buildDocumentsVerifyFilter({
     ...query,
@@ -2063,7 +2063,7 @@ export async function deleteAgeGroupCategory(adminUserId: string, id: string) {
 
 export async function listProgramOwners(query: AdminProgramOwnersQuery = {}) {
   const page = Math.max(1, Number(query.page || 1));
-  const limit = Math.min(50, Math.max(1, Number(query.limit || 20)));
+  const limit = Math.min(50, Math.max(1, Number(query.limit || 10)));
   const skip = (page - 1) * limit;
   const filter = buildProgramOwnersFilter(query);
 
@@ -2110,7 +2110,7 @@ export async function listProgramOwners(query: AdminProgramOwnersQuery = {}) {
 
 export async function listCoaches(query: AdminCoachesQuery = {}) {
   const page = Math.max(1, Number(query.page || 1));
-  const limit = Math.min(50, Math.max(1, Number(query.limit || 20)));
+  const limit = Math.min(50, Math.max(1, Number(query.limit || 10)));
   const skip = (page - 1) * limit;
   const filter = buildCoachesFilter(query);
 
@@ -2764,7 +2764,7 @@ export async function listServiceProviders(
   query: AdminServiceProvidersQuery = {},
 ) {
   const page = Math.max(1, Number(query.page || 1));
-  const limit = Math.min(50, Math.max(1, Number(query.limit || 20)));
+  const limit = Math.min(50, Math.max(1, Number(query.limit || 10)));
   const skip = (page - 1) * limit;
   const filter = buildServiceProvidersFilter(query);
 
