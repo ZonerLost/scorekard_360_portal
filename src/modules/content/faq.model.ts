@@ -45,8 +45,7 @@ faqSchema.index({
 });
 
 const FAQ =
-  (mongoose.models.FAQ as mongoose.Model<any>) ||
-  mongoose.model("FAQ", faqSchema);
+  (mongoose.models.FAQ || mongoose.model("FAQ", faqSchema)) as mongoose.Model<any>;
 
 export default FAQ;
 

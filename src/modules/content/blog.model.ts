@@ -53,8 +53,7 @@ blogSchema.index({
 });
 
 const Blog =
-  (mongoose.models.Blog as mongoose.Model<any>) ||
-  mongoose.model("Blog", blogSchema);
+  (mongoose.models.Blog || mongoose.model("Blog", blogSchema)) as mongoose.Model<any>;
 
 export default Blog;
 

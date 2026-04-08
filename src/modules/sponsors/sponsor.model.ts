@@ -79,7 +79,6 @@ sponsorSchema.index({
 });
 
 const Sponsor =
-  (mongoose.models.Sponsor as mongoose.Model<any>) ||
-  mongoose.model("Sponsor", sponsorSchema);
+  (mongoose.models.Sponsor || mongoose.model("Sponsor", sponsorSchema)) as mongoose.Model<any>;
 
 export default Sponsor;
