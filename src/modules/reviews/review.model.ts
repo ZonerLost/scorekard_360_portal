@@ -117,5 +117,5 @@ reviewSchema.index(
 );
 reviewSchema.index({ "moderation.state": 1, updatedAt: -1 });
 
-const Review = mongoose.models.Review || mongoose.model("Review", reviewSchema);
+const Review = (mongoose.models.Review || mongoose.model("Review", reviewSchema)) as mongoose.Model<any>;
 export default Review;

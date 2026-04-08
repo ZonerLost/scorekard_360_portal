@@ -32,5 +32,5 @@ watchlistSchema.index(
 watchlistSchema.index({ userId: 1, kind: 1, createdAt: -1 });
 
 const Watchlist =
-  mongoose.models.Watchlist || mongoose.model("Watchlist", watchlistSchema);
+  (mongoose.models.Watchlist || mongoose.model("Watchlist", watchlistSchema)) as mongoose.Model<any>;
 export default Watchlist;

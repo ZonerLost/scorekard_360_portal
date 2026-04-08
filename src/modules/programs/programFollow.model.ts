@@ -23,6 +23,5 @@ programFollowSchema.index({ userId: 1, createdAt: -1 });
 programFollowSchema.index({ programId: 1, createdAt: -1 });
 
 export const ProgramFollowModel =
-  (mongoose.models.ProgramFollow as mongoose.Model<any>) ||
-  mongoose.model("ProgramFollow", programFollowSchema);
+  (mongoose.models.ProgramFollow || mongoose.model("ProgramFollow", programFollowSchema)) as mongoose.Model<any>;
 
