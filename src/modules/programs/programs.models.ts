@@ -183,5 +183,5 @@ programSchema.index({ location: "2dsphere" });
 programSchema.index({ sports: 1, type: 1, status: 1 });
 programSchema.index({ name: "text", city: "text", postcode: "text", postalCode: "text" });
 
-const Program = mongoose.models.Program || mongoose.model("Program", programSchema);
+const Program = (mongoose.models.Program || mongoose.model("Program", programSchema)) as mongoose.Model<any>;
 export default Program;

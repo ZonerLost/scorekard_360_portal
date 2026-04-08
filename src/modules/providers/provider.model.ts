@@ -97,5 +97,5 @@ providerSchema.index({
 });
 
 const Provider =
-  mongoose.models.Provider || mongoose.model("Provider", providerSchema);
+  (mongoose.models.Provider || mongoose.model("Provider", providerSchema)) as mongoose.Model<any>;
 export default Provider;

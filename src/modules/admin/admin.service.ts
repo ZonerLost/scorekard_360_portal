@@ -188,7 +188,7 @@ async function runInTransaction<T>(
 function mapTaxonomySearchFilter(
   kind: AdminTaxonomyKind,
   query: AdminSportsCategoriesSearchQuery = {},
-) {
+): any {
   const clauses: Record<string, unknown>[] = [
     { kind },
     { deletedAt: null },
@@ -997,7 +997,7 @@ function mapProgramStatus(program: any): "active" | "inactive" {
     : "inactive";
 }
 
-function buildCoachProgramFilter(coach: any) {
+function buildCoachProgramFilter(coach: any): any {
   const clauses: any[] = [];
   const coachId = String(coach?._id || "").trim();
   const email = normalizeText(coach?.email);

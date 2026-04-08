@@ -65,7 +65,6 @@ taxonomySchema.index(
 );
 
 const Taxonomy =
-  (mongoose.models.AdminTaxonomy as mongoose.Model<any>) ||
-  mongoose.model("AdminTaxonomy", taxonomySchema);
+  (mongoose.models.AdminTaxonomy || mongoose.model("AdminTaxonomy", taxonomySchema)) as mongoose.Model<any>;
 
 export default Taxonomy;
