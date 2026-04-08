@@ -9,7 +9,11 @@
     "create:admin": "node scripts/create-admin.js",
     "seed:notifications": "node scripts/seed-notifications.js",
     "seed:sponsors": "node scripts/seed-sponsors.js",
-    "seed:documents-verify": "node scripts/seed-documents-verify.js"
+    "seed:documents-verify": "node scripts/seed-documents-verify.js",
+    "seed:service-providers": "node scripts/seed-service-providers.js",
+    "seed:content": "node scripts/seed-content.js",
+    "seed:dashboard": "node scripts/seed-dashboard.js",
+    "seed:programs": "node scripts/seed-programs.js"
   },
   "keywords": [],
   "author": "",
