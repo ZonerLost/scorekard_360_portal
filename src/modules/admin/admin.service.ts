@@ -30,6 +30,7 @@ import type {
   AdminTaxonomyKind,
   AdminProgramOwnersQuery,
   AdminProgramReviewsQuery,
+  AdminServiceProvidersQuery,
   AdminUserDocumentStatus,
   AdminUsersQuery,
   CreateAdminAgeGroupDTO,
@@ -2703,3 +2704,98 @@ export async function updateAdminReviewResponse(
   return { id: String(doc._id) };
 }
 
+
+function buildServiceProvidersFilter(query: AdminServiceProvidersQuery) {
+  const andClauses: any[] = [];
+
+  if (query.status === "active") {
+    andClauses.push({ status: "published" });
+  } else if (query.status === "inactive") {
+    andClauses.push({ status: "draft" });
+  }
+
+  if (query.q) {
+    const rx = new RegExp(escapeRegex(normalizeText(query.q)), "i");
+    andClauses.push({
+      $or: [
+        { displayName: rx },
+        { email: rx },
+        { category: rx },
+        { city: rx },
+      ],
+    });
+  }
+
+  if (!andClauses.length) return {};
+  if (andClauses.length === 1) return andClauses[0];
+  return { $and: andClauses };
+}
+
+function mapServiceProviderStatus(provider: any): "active" | "inactive" {
+  return provider.status === "published" ? "active" : "inactive";
+}
+
+function buildProviderAddress(provider: any): string {
+  return [provider.addressLine, provider.city, provider.state]
+    .filter(Boolean)
+    .join(", ");
+}
+
+async function mapServiceProviderItem(provider: any) {
+  const avatarKey = normalizeText(provider.avatarKey);
+  const avatarUrl = avatarKey ? await resolveMediaUrl(avatarKey) : "";
+
+  return {
+    id: String(provider._id),
+    name: normalizeText(provider.displayName),
+    email: normalizeText(provider.email),
+    category: normalizeText(provider.category || provider.title),
+    status: mapServiceProviderStatus(provider),
+    registrationDate: provider.createdAt,
+    avatar: avatarUrl,
+    contactNumber: normalizeText(provider.phone),
+    address: buildProviderAddress(provider),
+    description: normalizeText(provider.bio || provider.description),
+    verified: !!provider.verified,
+  };
+}
+
+export async function listServiceProviders(
+  query: AdminServiceProvidersQuery = {},
+) {
+  const page = Math.max(1, Number(query.page || 1));
+  const limit = Math.min(50, Math.max(1, Number(query.limit || 20)));
+  const skip = (page - 1) * limit;
+  const filter = buildServiceProvidersFilter(query);
+
+  const [items, total] = await Promise.all([
+    Provider.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+    Provider.countDocuments(filter),
+  ]);
+
+  return {
+    items: await Promise.all(items.map((item: any) => mapServiceProviderItem(item))),
+    page,
+    limit,
+    total,
+    pages: Math.ceil(total / limit),
+  };
+}
+
+export async function getServiceProviderDetails(id: string) {
+  if (!mongoose.isValidObjectId(id)) {
+    throw new AppError(
+      "Service provider id is invalid",
+      422,
+      ERRORS.VALIDATION_ERROR,
+    );
+  }
+
+  const provider = await Provider.findById(id).lean();
+
+  if (!provider) {
+    throw new AppError("Service provider not found", 404, ERRORS.NOT_FOUND);
+  }
+
+  return mapServiceProviderItem(provider);
+}

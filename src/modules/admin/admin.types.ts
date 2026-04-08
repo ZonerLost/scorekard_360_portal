@@ -88,3 +88,10 @@ export type ModerationQueueQuery = {
   page?: number;
   limit?: number;
 };
+
+export type AdminServiceProvidersQuery = {
+  page?: number;
+  limit?: number;
+  q?: string;
+  status?: "active" | "inactive";
+};

@@ -89,6 +89,18 @@ router.get(
 );
 router.get("/coaches", requireAuth, requireRole("admin"), c.listCoaches);
 router.get(
+  "/service-providers",
+  requireAuth,
+  requireRole("admin"),
+  c.listServiceProviders,
+);
+router.get(
+  "/service-providers/:id",
+  requireAuth,
+  requireRole("admin"),
+  c.getServiceProvider,
+);
+router.get(
   "/program-owners/:id",
   requireAuth,
   requireRole("admin"),

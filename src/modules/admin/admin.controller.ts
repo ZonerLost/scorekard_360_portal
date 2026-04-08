@@ -9,6 +9,7 @@ import type {
   AdminSportsCategoriesSearchQuery,
   AdminProgramOwnersQuery,
   AdminProgramReviewsQuery,
+  AdminServiceProvidersQuery,
   AdminUsersQuery,
   ChangeUserRoleDTO,
   CreateAdminAgeGroupDTO,
@@ -492,4 +493,33 @@ export async function updateReviewResponse(req: Request, res: Response) {
     req.body,
   );
   return sendSuccess(res, data, "Review response updated");
+}
+
+function parseServiceProvidersQuery(req: Request): AdminServiceProvidersQuery {
+  const statusRaw = String(req.query.status || "").trim().toLowerCase();
+  const q = String(req.query.q || "").trim();
+
+  const status = (["active", "inactive"] as const).includes(
+    statusRaw as AdminServiceProvidersQuery["status"],
+  )
+    ? (statusRaw as AdminServiceProvidersQuery["status"])
+    : undefined;
+
+  return {
+    page: parsePositiveNumber(req.query.page),
+    limit: parsePositiveNumber(req.query.limit),
+    q: q || undefined,
+    status,
+  };
+}
+
+export async function listServiceProviders(req: Request, res: Response) {
+  const query = parseServiceProvidersQuery(req);
+  const data = await adminService.listServiceProviders(query);
+  return sendSuccess(res, data, "OK");
+}
+
+export async function getServiceProvider(req: Request, res: Response) {
+  const data = await adminService.getServiceProviderDetails(String(req.params.id));
+  return sendSuccess(res, data, "OK");
 }
