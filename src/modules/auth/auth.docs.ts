@@ -3,7 +3,12 @@
  * /auth/signup-upload/presign:
  *   post:
  *     tags: [Auth]
- *     summary: Create a pre-registration upload URL for sponsor signup assets
+ *     summary: Pre-signup upload URL (public, no auth required)
+ *     description: |
+ *       **Public endpoint — no Bearer token needed.**
+ *       Use this to upload vendor logo and verification documents BEFORE calling /auth/register.
+ *       Do NOT use /uploads/presign (that one requires auth).
+ *       Flow: 1) generate a registrationScope string, 2) call this endpoint for each file, 3) upload to the returned URL, 4) pass the S3 keys to /auth/register.
  *     security: []
  *     requestBody:
  *       required: true
@@ -45,7 +50,11 @@
  * /auth/register:
  *   post:
  *     tags: [Auth]
- *     summary: Register a new user account or sponsor account
+ *     summary: Register a new user account
+ *     description: |
+ *       Two flows depending on role:
+ *       - **Non-vendor** (parent/athlete/coach/organization): send only role, email, password.
+ *       - **Vendor (service-provider)**: send ALL required vendor fields (registrationScope, contactNumber, sport, companyName/businessName, description/bio, and at least one documentUrl/documentUrls/documentKeys). Use POST /auth/signup-upload/presign to upload files first.
  *     security: []
  *     requestBody:
  *       required: true

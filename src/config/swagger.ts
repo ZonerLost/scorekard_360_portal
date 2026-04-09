@@ -63,41 +63,91 @@ const options: Options = {
           },
         },
         RegisterRequest: {
+          oneOf: [
+            { $ref: "#/components/schemas/RegisterStandardRequest" },
+            { $ref: "#/components/schemas/RegisterVendorRequest" },
+          ],
+          discriminator: {
+            propertyName: "role",
+          },
+        },
+        RegisterStandardRequest: {
           type: "object",
+          description:
+            "Register a non-vendor user (parent, athlete, coach, organization).",
           required: ["role", "email", "password"],
           properties: {
             role: {
               type: "string",
-              enum: [
-                "parent",
-                "athlete",
-                "coach",
-                "organization",
-                "vendor",
-                "admin",
-              ],
+              enum: ["parent", "athlete", "coach", "organization", "admin"],
             },
             email: { type: "string", format: "email" },
             password: { type: "string", minLength: 8 },
-            registrationScope: { type: "string" },
-            companyName: { type: "string" },
-            businessName: { type: "string" },
-            contactNumber: { type: "string" },
-            description: { type: "string" },
-            bio: { type: "string" },
-            sport: { type: "string" },
+          },
+        },
+        RegisterVendorRequest: {
+          type: "object",
+          description:
+            "Register a vendor (service-provider). Requires business info and at least one verification document. Use POST /auth/signup-upload/presign (public, no auth) to upload logo and documents BEFORE calling register.",
+          required: [
+            "role",
+            "email",
+            "password",
+            "registrationScope",
+            "contactNumber",
+            "sport",
+          ],
+          properties: {
+            role: { type: "string", enum: ["vendor"] },
+            email: { type: "string", format: "email" },
+            password: { type: "string", minLength: 8 },
+            registrationScope: {
+              type: "string",
+              description:
+                "Unique scope key (8-80 alphanumeric/dash/underscore). Used to namespace pre-signup uploads.",
+              pattern: "^[a-zA-Z0-9_-]{8,80}$",
+            },
+            companyName: {
+              type: "string",
+              description:
+                "Business name (required — send companyName or businessName).",
+            },
+            businessName: {
+              type: "string",
+              description: "Alias for companyName.",
+            },
+            contactNumber: { type: "string", description: "Required." },
+            description: {
+              type: "string",
+              description:
+                "Business description (required — send description or bio).",
+            },
+            bio: { type: "string", description: "Alias for description." },
+            sport: { type: "string", description: "Primary sport. Required." },
             cityLocation: { type: "string" },
-            photoUrl: { type: "string" },
-            companyLogoKey: { type: "string" },
-            logoKey: { type: "string" },
-            documentUrl: { type: "string" },
+            photoUrl: {
+              type: "string",
+              description: "S3 key from /auth/signup-upload/presign.",
+            },
+            companyLogoKey: {
+              type: "string",
+              description: "Alias for photoUrl.",
+            },
+            logoKey: { type: "string", description: "Alias for photoUrl." },
+            documentUrl: {
+              type: "string",
+              description:
+                "S3 key for verification doc. At least one document is required (via documentUrl, documentUrls, or documentKeys).",
+            },
             documentUrls: {
               type: "array",
               items: { type: "string" },
+              description: "Array of S3 keys for verification docs.",
             },
             documentKeys: {
               type: "array",
               items: { type: "string" },
+              description: "Alias for documentUrls.",
             },
           },
         },
