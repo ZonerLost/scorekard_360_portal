@@ -245,6 +245,10 @@ const options: Options = {
       { name: "Reviews", description: "Review management" },
       { name: "Watchlist", description: "Watchlist management" },
       { name: "Campaigns", description: "Vendor sponsor campaign management" },
+      {
+        name: "SponsoredPrograms",
+        description: "Vendor sponsorship requests for programs",
+      },
       { name: "Uploads", description: "File upload endpoints" },
       { name: "Admin", description: "Admin operations" },
       { name: "Users", description: "User management" },
