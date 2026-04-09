@@ -309,9 +309,24 @@ export const OrganizationUserModel =
 const VendorSchema = new Schema({
   vendor: {
     businessName: { type: String, default: null },
+    contactNumber: { type: String, default: null },
+    sport: { type: String, default: null },
     cityLocation: { type: String, default: null },
     photoUrl: { type: String, default: null },
     bio: { type: String, default: null },
+
+    verification: {
+      status: {
+        type: String,
+        enum: VERIFICATION_STATUS,
+        default: "none",
+        index: true,
+      },
+      documentUrls: { type: [String], default: [] },
+      submittedAt: { type: Date, default: null },
+      reviewedAt: { type: Date, default: null },
+      notes: { type: String, default: null },
+    },
 
     onboarding: {
       step: { type: Number, default: 0 },

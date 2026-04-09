@@ -1,6 +1,35 @@
-export type VendorAboutDTO = {
+export type VendorRegistrationDTO = {
+  registrationScope?: string;
+  companyName?: string;
   businessName?: string;
-  cityLocation?: string;
-  photoUrl?: string; // S3 key
+  contactNumber?: string;
+  description?: string;
   bio?: string;
+  sport?: string;
+  cityLocation?: string;
+  photoUrl?: string;
+  companyLogoKey?: string;
+  logoKey?: string;
+  documentUrl?: string;
+  documentUrls?: string[];
+  documentKeys?: string[];
+};
+
+export type VendorAboutDTO = {
+  companyName?: string;
+  businessName?: string;
+  contactNumber?: string;
+  description?: string;
+  bio?: string;
+  sport?: string;
+  cityLocation?: string;
+  photoUrl?: string;
+  companyLogoKey?: string;
+  logoKey?: string;
+};
+
+export type VendorDocumentDTO = {
+  documentUrl?: string;
+  documentUrls?: string[];
+  documentKeys?: string[];
 };

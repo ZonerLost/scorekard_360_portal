@@ -7,7 +7,10 @@ import {
   VendorUserModel,
 } from "../users/user.model";
 import { AppError } from "../../middlewares/error.middleware";
+import { ERRORS } from "../../shared/constants/errors";
 import { createNotificationForAdmins } from "../notifications/notifications.service";
+import { bootstrapVendorRegistration } from "../profiles/vendor/vendor.service";
+import { createPresignedSignupUpload } from "../uploads/uploads.service";
 import {
   hashPassword,
   comparePassword,
@@ -22,7 +25,13 @@ import {
 import { logger } from "../../config/logger";
 import { sendOtpEmail } from "../../shared/services/email/email.service";
 import type { Role } from "../../shared/constants/roles";
-import type { LoginResult, RegisterResult } from "./auth.types";
+import type {
+  LoginResult,
+  RegisterDTO,
+  RegisterResult,
+  SignupUploadDTO,
+  SignupUploadResult,
+} from "./auth.types";
 
 function otpExpiry(minutes = 10) {
   return new Date(Date.now() + minutes * 60 * 1000);
@@ -100,10 +109,11 @@ function buildRegistrationNotification(role: Role, email: string) {
 }
 
 export async function register(
-  role: Role,
-  email: string,
-  password: string,
+  dto: RegisterDTO,
 ): Promise<RegisterResult> {
+  const role = dto.role;
+  const email = dto.email;
+  const password = dto.password;
   const existing = await UserModel.findOne({ email }).lean();
   if (existing) throw new AppError("Email already in use", 409, "CONFLICT");
 
@@ -132,6 +142,23 @@ export async function register(
   userDoc.emailVerification.resendCount = 0;
   await userDoc.save();
 
+  let vendorSetupResult:
+    | {
+        businessName: string;
+        verificationStatus: string;
+        onboarding: { step: number; completed: boolean };
+      }
+    | undefined;
+
+  if (dto.role === "vendor") {
+    try {
+      vendorSetupResult = await bootstrapVendorRegistration(userDoc, dto);
+    } catch (err) {
+      await UserModel.findByIdAndDelete(userDoc._id).catch(() => null);
+      throw err;
+    }
+  }
+
   try {
     await sendOtpEmail({ to: email, code, purpose: "verify_email" });
   } catch {
@@ -155,7 +182,78 @@ export async function register(
     }).catch(() => null);
   }
 
-  return { userId: String(userDoc._id), role, email, emailOtpSent: true };
+  if (role === "vendor" && vendorSetupResult) {
+    createNotificationForAdmins({
+      type: "verification_requested",
+      title: "New sponsor verification request",
+      message: `${vendorSetupResult.businessName} submitted sponsor verification documents.`,
+      entityType: "user",
+      entityId: String(userDoc._id),
+      meta: {
+        role: "vendor",
+        verificationStatus: vendorSetupResult.verificationStatus,
+      },
+    }).catch(() => null);
+  }
+
+  return {
+    userId: String(userDoc._id),
+    role,
+    email,
+    emailOtpSent: true,
+    verificationStatus: vendorSetupResult?.verificationStatus || null,
+    onboarding: vendorSetupResult?.onboarding,
+  };
+}
+
+type VendorAuthState = {
+  role?: string;
+  isEmailVerified?: boolean;
+  vendor?: {
+    verification?: {
+      status?: string | null;
+    } | null;
+  } | null;
+};
+
+function getVendorVerificationStatus(user: VendorAuthState) {
+  return String(user?.vendor?.verification?.status || "none")
+    .trim()
+    .toLowerCase();
+}
+
+function assertVendorCanAuthenticate(user: VendorAuthState) {
+  if (user.role !== "vendor") return;
+
+  if (!user.isEmailVerified) {
+    throw new AppError("Email verification required", 403, ERRORS.FORBIDDEN, {
+      reason: "email_verification_required",
+      role: "vendor",
+    });
+  }
+
+  const verificationStatus = getVendorVerificationStatus(user);
+
+  if (verificationStatus === "approved") return;
+
+  if (verificationStatus === "rejected") {
+    throw new AppError(
+      "Account verification was rejected",
+      403,
+      ERRORS.FORBIDDEN,
+      {
+        reason: "vendor_verification_rejected",
+        role: "vendor",
+        verificationStatus,
+      },
+    );
+  }
+
+  throw new AppError("Account is pending admin approval", 403, ERRORS.FORBIDDEN, {
+    reason: "vendor_approval_pending",
+    role: "vendor",
+    verificationStatus,
+  });
 }
 
 export async function verifyEmail(email: string, code: string) {
@@ -232,6 +330,7 @@ export async function login(
     ? await comparePassword(password, user.passwordHash)
     : false;
   if (!ok) throw new AppError("Invalid email or password", 401, "UNAUTHORIZED");
+  assertVendorCanAuthenticate(user);
 
   const payload = {
     sub: String(user._id),
@@ -251,6 +350,8 @@ export async function login(
       email: user.email,
       role: user.role as Role,
       isEmailVerified: user.isEmailVerified,
+      displayName: user.displayName || null,
+      avatarUrl: user.avatarUrl || null,
     },
     tokens: { accessToken, refreshToken },
   };
@@ -261,6 +362,11 @@ export async function refresh(refreshToken: string) {
 
   const user = await UserModel.findById(payload.sub);
   if (!user) throw new AppError("Unauthorized", 401, "UNAUTHORIZED");
+  if (!user.isActive)
+    throw new AppError("Account is disabled", 403, ERRORS.FORBIDDEN);
+  if (user.suspendedAt)
+    throw new AppError("Account is suspended", 403, ERRORS.FORBIDDEN);
+  assertVendorCanAuthenticate(user);
 
   if (
     !user.refreshTokenHash ||
@@ -281,6 +387,16 @@ export async function refresh(refreshToken: string) {
   await user.save();
 
   return { accessToken, refreshToken: nextRefreshToken };
+}
+
+export async function presignSignupUpload(
+  dto: SignupUploadDTO,
+): Promise<SignupUploadResult> {
+  return createPresignedSignupUpload(dto.scope, {
+    fileName: dto.fileName,
+    contentType: dto.contentType,
+    folder: dto.folder,
+  });
 }
 
 export async function logout(userId: string) {

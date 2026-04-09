@@ -2,11 +2,18 @@ import type { Request, Response } from "express";
 import { getAuthenticatedUser } from "../../middlewares/auth.middleware";
 import { sendSuccess } from "../../shared/utils/apiResponse";
 import * as service from "./auth.service";
+import type { RegisterDTO, SignupUploadDTO } from "./auth.types";
 
 export async function register(req: Request, res: Response) {
-  const { role, email, password } = (req as any).validated.body;
-  const data = await service.register(role, email, password);
+  const dto = (req as any).validated.body as RegisterDTO;
+  const data = await service.register(dto);
   return sendSuccess(res, data, "Registered. Verification code sent.");
+}
+
+export async function presignSignupUpload(req: Request, res: Response) {
+  const dto = (req as any).validated.body as SignupUploadDTO;
+  const data = await service.presignSignupUpload(dto);
+  return sendSuccess(res, data, "Signup upload URL created");
 }
 
 export async function verifyEmail(req: Request, res: Response) {

@@ -1,9 +1,51 @@
 /**
  * @openapi
+ * /auth/signup-upload/presign:
+ *   post:
+ *     tags: [Auth]
+ *     summary: Create a pre-registration upload URL for sponsor signup assets
+ *     security: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [scope, fileName, contentType, folder]
+ *             properties:
+ *               role:
+ *                 type: string
+ *                 enum: [vendor]
+ *               scope:
+ *                 type: string
+ *               fileName:
+ *                 type: string
+ *               contentType:
+ *                 type: string
+ *               folder:
+ *                 type: string
+ *                 enum: [avatars, documents]
+ *     responses:
+ *       200:
+ *         description: Success
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiSuccess"
+ *       400:
+ *         description: Bad request
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
+ */
+
+/**
+ * @openapi
  * /auth/register:
  *   post:
  *     tags: [Auth]
- *     summary: Register a new user account
+ *     summary: Register a new user account or sponsor account
  *     security: []
  *     requestBody:
  *       required: true

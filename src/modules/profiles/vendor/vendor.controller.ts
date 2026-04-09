@@ -22,3 +22,17 @@ export async function updateAbout(req: Request, res: Response, next: NextFunctio
     next(e);
   }
 }
+
+export async function submitDocuments(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const user = getAuthenticatedUser(req);
+    const data = await svc.submitVendorDocuments(user.id, req.body);
+    return sendSuccess(res, data, "Vendor verification submitted");
+  } catch (e) {
+    next(e);
+  }
+}

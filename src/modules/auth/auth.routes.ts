@@ -3,6 +3,7 @@ import { validate } from "../../middlewares/validate.middleware";
 import { requireAuth } from "../../middlewares/auth.middleware";
 import {
   registerSchema,
+  signupUploadPresignSchema,
   verifyEmailSchema,
   resendEmailCodeSchema,
   loginSchema,
@@ -14,6 +15,12 @@ import {
 import * as c from "./auth.controller";
 
 const router = Router();
+
+router.post(
+  "/signup-upload/presign",
+  validate(signupUploadPresignSchema),
+  c.presignSignupUpload,
+);
 
 router.post("/register", validate(registerSchema), c.register);
 
