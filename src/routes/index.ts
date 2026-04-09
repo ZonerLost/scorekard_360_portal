@@ -15,6 +15,7 @@ import { watchlistRoutes } from "../modules/watchlist";
 import { notificationsRoutes } from "../modules/notifications";
 import { campaignsRoutes } from "../modules/campaigns";
 import { sponsoredProgramsRoutes } from "../modules/sponsored-programs";
+import { couponsRoutes } from "../modules/coupons";
 
 const router = Router();
 
@@ -35,5 +36,6 @@ router.use("/watchlist", watchlistRoutes);
 router.use("/notifications", notificationsRoutes);
 router.use("/campaigns", campaignsRoutes);
 router.use("/sponsored-programs", sponsoredProgramsRoutes);
+router.use("/coupons", couponsRoutes);
 
 export default router;

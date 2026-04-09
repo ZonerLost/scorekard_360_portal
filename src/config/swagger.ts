@@ -249,6 +249,7 @@ const options: Options = {
         name: "SponsoredPrograms",
         description: "Vendor sponsorship requests for programs",
       },
+      { name: "Coupons", description: "Vendor coupon management" },
       { name: "Uploads", description: "File upload endpoints" },
       { name: "Admin", description: "Admin operations" },
       { name: "Users", description: "User management" },
