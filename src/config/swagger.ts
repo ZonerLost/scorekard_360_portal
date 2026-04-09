@@ -143,6 +143,7 @@ const options: Options = {
               type: "string",
               enum: [
                 "avatars",
+                "campaigns",
                 "documents",
                 "highlights",
                 "reviews",
@@ -243,6 +244,7 @@ const options: Options = {
       { name: "Providers", description: "Service provider management" },
       { name: "Reviews", description: "Review management" },
       { name: "Watchlist", description: "Watchlist management" },
+      { name: "Campaigns", description: "Vendor sponsor campaign management" },
       { name: "Uploads", description: "File upload endpoints" },
       { name: "Admin", description: "Admin operations" },
       { name: "Users", description: "User management" },

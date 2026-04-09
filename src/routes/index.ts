@@ -13,6 +13,7 @@ import { providersRoutes } from "../modules/providers";
 import { reviewsRoutes } from "../modules/reviews";
 import { watchlistRoutes } from "../modules/watchlist";
 import { notificationsRoutes } from "../modules/notifications";
+import { campaignsRoutes } from "../modules/campaigns";
 
 const router = Router();
 
@@ -31,5 +32,6 @@ router.use("/providers", providersRoutes);
 router.use("/reviews", reviewsRoutes);
 router.use("/watchlist", watchlistRoutes);
 router.use("/notifications", notificationsRoutes);
+router.use("/campaigns", campaignsRoutes);
 
 export default router;
