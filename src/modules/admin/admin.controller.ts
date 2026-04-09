@@ -58,9 +58,15 @@ function parseDashboardQuery(req: Request): AdminDashboardQuery {
 }
 
 function parseUsersQuery(req: Request): AdminUsersQuery {
-  const roleRaw = String(req.query.role || "").trim().toLowerCase();
-  const statusRaw = String(req.query.status || "").trim().toLowerCase();
-  const documentRaw = String(req.query.document || "").trim().toLowerCase();
+  const roleRaw = String(req.query.role || "")
+    .trim()
+    .toLowerCase();
+  const statusRaw = String(req.query.status || "")
+    .trim()
+    .toLowerCase();
+  const documentRaw = String(req.query.document || "")
+    .trim()
+    .toLowerCase();
   const q = String(req.query.q || "").trim();
 
   const role = ROLES.includes(roleRaw as (typeof ROLES)[number])
@@ -90,8 +96,12 @@ function parseUsersQuery(req: Request): AdminUsersQuery {
 }
 
 function parseProgramOwnersQuery(req: Request): AdminProgramOwnersQuery {
-  const statusRaw = String(req.query.status || "").trim().toLowerCase();
-  const documentRaw = String(req.query.document || "").trim().toLowerCase();
+  const statusRaw = String(req.query.status || "")
+    .trim()
+    .toLowerCase();
+  const documentRaw = String(req.query.document || "")
+    .trim()
+    .toLowerCase();
   const q = String(req.query.q || "").trim();
 
   const status = (["active", "inactive"] as const).includes(
@@ -116,8 +126,12 @@ function parseProgramOwnersQuery(req: Request): AdminProgramOwnersQuery {
 }
 
 function parseCoachesQuery(req: Request): AdminCoachesQuery {
-  const statusRaw = String(req.query.status || "").trim().toLowerCase();
-  const documentRaw = String(req.query.document || "").trim().toLowerCase();
+  const statusRaw = String(req.query.status || "")
+    .trim()
+    .toLowerCase();
+  const documentRaw = String(req.query.document || "")
+    .trim()
+    .toLowerCase();
   const q = String(req.query.q || "").trim();
 
   const status = (["active", "inactive"] as const).includes(
@@ -142,8 +156,12 @@ function parseCoachesQuery(req: Request): AdminCoachesQuery {
 }
 
 function parseProgramReviewsQuery(req: Request): AdminProgramReviewsQuery {
-  const stateRaw = String(req.query.state || "").trim().toLowerCase();
-  const sortByRaw = String(req.query.sortBy || "").trim().toLowerCase();
+  const stateRaw = String(req.query.state || "")
+    .trim()
+    .toLowerCase();
+  const sortByRaw = String(req.query.sortBy || "")
+    .trim()
+    .toLowerCase();
 
   const state = (
     ["pending", "approved", "rejected", "flagged"] as const
@@ -168,7 +186,9 @@ function parseProgramReviewsQuery(req: Request): AdminProgramReviewsQuery {
 function parseDocumentsVerifyTab(
   value: unknown,
 ): AdminDocumentsVerifyQuery["tab"] {
-  const normalized = String(value || "").trim().toLowerCase();
+  const normalized = String(value || "")
+    .trim()
+    .toLowerCase();
 
   if (normalized === "programowner" || normalized === "program-owner") {
     return "programOwner";
@@ -182,7 +202,9 @@ function parseDocumentsVerifyTab(
 }
 
 function parseDocumentsVerifyQuery(req: Request): AdminDocumentsVerifyQuery {
-  const statusRaw = String(req.query.status || "").trim().toLowerCase();
+  const statusRaw = String(req.query.status || "")
+    .trim()
+    .toLowerCase();
   const q = String(req.query.q || "").trim();
 
   const status = (["approved", "rejected", "pending"] as const).includes(
@@ -201,7 +223,9 @@ function parseDocumentsVerifyQuery(req: Request): AdminDocumentsVerifyQuery {
 }
 
 function parseModerationQueueQuery(req: Request): ModerationQueueQuery {
-  const stateRaw = String(req.query.state || "").trim().toLowerCase();
+  const stateRaw = String(req.query.state || "")
+    .trim()
+    .toLowerCase();
   const state = (
     ["pending", "approved", "rejected", "flagged"] as const
   ).includes(stateRaw as ModerationQueueQuery["state"])
@@ -279,7 +303,9 @@ export async function listDocumentsVerify(req: Request, res: Response) {
 }
 
 export async function getDocumentVerify(req: Request, res: Response) {
-  const data = await adminService.getDocumentVerifyDetails(String(req.params.id));
+  const data = await adminService.getDocumentVerifyDetails(
+    String(req.params.id),
+  );
   return sendSuccess(res, data, "Document verification details fetched");
 }
 
@@ -496,7 +522,9 @@ export async function updateReviewResponse(req: Request, res: Response) {
 }
 
 function parseServiceProvidersQuery(req: Request): AdminServiceProvidersQuery {
-  const statusRaw = String(req.query.status || "").trim().toLowerCase();
+  const statusRaw = String(req.query.status || "")
+    .trim()
+    .toLowerCase();
   const q = String(req.query.q || "").trim();
 
   const status = (["active", "inactive"] as const).includes(
@@ -520,6 +548,8 @@ export async function listServiceProviders(req: Request, res: Response) {
 }
 
 export async function getServiceProvider(req: Request, res: Response) {
-  const data = await adminService.getServiceProviderDetails(String(req.params.id));
+  const data = await adminService.getServiceProviderDetails(
+    String(req.params.id),
+  );
   return sendSuccess(res, data, "OK");
 }

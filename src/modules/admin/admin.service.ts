@@ -189,10 +189,7 @@ function mapTaxonomySearchFilter(
   kind: AdminTaxonomyKind,
   query: AdminSportsCategoriesSearchQuery = {},
 ): any {
-  const clauses: Record<string, unknown>[] = [
-    { kind },
-    { deletedAt: null },
-  ];
+  const clauses: Record<string, unknown>[] = [{ kind }, { deletedAt: null }];
 
   if (query.q) {
     const rx = new RegExp(escapeRegex(normalizeText(query.q)), "i");
@@ -216,7 +213,11 @@ function mapTaxonomySearchFilter(
 
 async function countProgramsByNormalizedSports(normalizedNames: string[]) {
   const targets = Array.from(
-    new Set(normalizedNames.map((value) => normalizeTaxonomyName(value)).filter(Boolean)),
+    new Set(
+      normalizedNames
+        .map((value) => normalizeTaxonomyName(value))
+        .filter(Boolean),
+    ),
   );
 
   if (!targets.length) {
@@ -241,11 +242,7 @@ async function countProgramsByNormalizedSports(normalizedNames: string[]) {
                   single: normalizeMongoStringExpression("$sport"),
                 },
                 in: {
-                  $cond: [
-                    { $ne: ["$$single", ""] },
-                    ["$$single"],
-                    [],
-                  ],
+                  $cond: [{ $ne: ["$$single", ""] }, ["$$single"], []],
                 },
               },
             },
@@ -265,7 +262,11 @@ async function countProgramsByNormalizedSports(normalizedNames: string[]) {
 
 async function countProgramsByNormalizedAgeGroups(normalizedNames: string[]) {
   const targets = Array.from(
-    new Set(normalizedNames.map((value) => normalizeTaxonomyName(value)).filter(Boolean)),
+    new Set(
+      normalizedNames
+        .map((value) => normalizeTaxonomyName(value))
+        .filter(Boolean),
+    ),
   );
 
   if (!targets.length) {
@@ -320,11 +321,7 @@ async function getTaxonomyDocById(
   session?: mongoose.ClientSession,
 ) {
   if (!mongoose.isValidObjectId(id)) {
-    throw new AppError(
-      `${kind} id is invalid`,
-      422,
-      ERRORS.VALIDATION_ERROR,
-    );
+    throw new AppError(`${kind} id is invalid`, 422, ERRORS.VALIDATION_ERROR);
   }
 
   const doc: any = await Taxonomy.findOne({
@@ -393,7 +390,11 @@ async function cascadeSportRename(
     ),
     Program.updateMany(
       { "headCoach.sport": exactRegex },
-      buildReplaceScalarValuePipeline("headCoach.sport", oldNormalized, nextName),
+      buildReplaceScalarValuePipeline(
+        "headCoach.sport",
+        oldNormalized,
+        nextName,
+      ),
       { session },
     ),
     Provider.updateMany(
@@ -403,7 +404,11 @@ async function cascadeSportRename(
     ),
     ParentUserModel.updateMany(
       { "parent.sportInterests": exactRegex },
-      buildReplaceArrayValuePipeline("parent.sportInterests", oldNormalized, nextName),
+      buildReplaceArrayValuePipeline(
+        "parent.sportInterests",
+        oldNormalized,
+        nextName,
+      ),
       { session },
     ),
     AthleteUserModel.updateMany(
@@ -475,9 +480,11 @@ function mapDocumentStatus(user: any): AdminUserDocumentStatus {
         ? normalizeText(user.athlete?.verification?.status).toLowerCase()
         : user.role === "coach"
           ? normalizeText(user.coach?.verification?.status).toLowerCase()
-        : user.role === "organization"
-          ? normalizeText(user.organization?.verification?.status).toLowerCase()
-        : "";
+          : user.role === "organization"
+            ? normalizeText(
+                user.organization?.verification?.status,
+              ).toLowerCase()
+            : "";
 
   if (raw === "approved") return "approved";
   if (raw === "rejected") return "rejected";
@@ -491,9 +498,9 @@ function getDocumentNotes(user: any) {
       ? user.athlete?.verification?.notes || ""
       : user.role === "coach"
         ? user.coach?.verification?.notes || ""
-      : user.role === "organization"
-        ? user.organization?.verification?.notes || ""
-      : "";
+        : user.role === "organization"
+          ? user.organization?.verification?.notes || ""
+          : "";
 }
 
 function getVerificationState(user: any) {
@@ -761,9 +768,7 @@ function buildUsersFilter(query: AdminUsersQuery) {
 
   if (query.document) {
     const statuses =
-      query.document === "pending"
-        ? ["pending", "none"]
-        : [query.document];
+      query.document === "pending" ? ["pending", "none"] : [query.document];
 
     andClauses.push({
       $or: [
@@ -841,7 +846,11 @@ function buildProgramOwnersFilter(query: AdminProgramOwnersQuery) {
   if (query.document === "pending") {
     andClauses.push({
       $or: [
-        { "organization.verification.status": { $in: ["pending", "none", null] } },
+        {
+          "organization.verification.status": {
+            $in: ["pending", "none", null],
+          },
+        },
         { "organization.verification.status": { $exists: false } },
       ],
     });
@@ -946,7 +955,9 @@ function formatProgramLocation(program: any) {
 
 function formatProgramAgeGroup(program: any) {
   const ageGroups = Array.isArray(program.ageGroups)
-    ? program.ageGroups.map((item: string) => normalizeText(item)).filter(Boolean)
+    ? program.ageGroups
+        .map((item: string) => normalizeText(item))
+        .filter(Boolean)
     : [];
   return ageGroups.join(", ");
 }
@@ -1001,7 +1012,8 @@ function buildCoachProgramFilter(coach: any): any {
   const clauses: any[] = [];
   const coachId = String(coach?._id || "").trim();
   const email = normalizeText(coach?.email);
-  const fullName = normalizeText(coach?.coach?.fullName) || buildDisplayName(coach);
+  const fullName =
+    normalizeText(coach?.coach?.fullName) || buildDisplayName(coach);
 
   if (coachId && mongoose.isValidObjectId(coachId)) {
     clauses.push({ "headCoach.userId": new mongoose.Types.ObjectId(coachId) });
@@ -1118,10 +1130,7 @@ function getDashboardProgramReviewsCount(program: any) {
 }
 
 function getDashboardProgramRating(program: any) {
-  return toSafeNumber(
-    program?.ratingAgg?.overallAvg ?? program?.ratingAvg,
-    0,
-  );
+  return toSafeNumber(program?.ratingAgg?.overallAvg ?? program?.ratingAvg, 0);
 }
 
 function mapDashboardProgramOwnerName(owner: any) {
@@ -1336,7 +1345,11 @@ async function getDashboardTopRatedPrograms(limit: number) {
     .lean();
 
   const ownerIds = Array.from(
-    new Set(programs.map((program: any) => String(program.ownerId || "")).filter(Boolean)),
+    new Set(
+      programs
+        .map((program: any) => String(program.ownerId || ""))
+        .filter(Boolean),
+    ),
   );
 
   const owners = ownerIds.length
@@ -1362,7 +1375,9 @@ async function getDashboardTopRatedPrograms(limit: number) {
     rating: getDashboardProgramRating(program),
     reviews: getDashboardProgramReviewsCount(program),
     category: getDashboardProgramSportLabel(program),
-    owner: mapDashboardProgramOwnerName(ownerMap.get(String(program.ownerId))) || "Unknown",
+    owner:
+      mapDashboardProgramOwnerName(ownerMap.get(String(program.ownerId))) ||
+      "Unknown",
   }));
 }
 
@@ -1514,7 +1529,7 @@ async function mapCoachProgramCard(program: any) {
 
 export async function bootstrapAdmin(
   secret: string,
-  email: string, 
+  email: string,
   password: string,
 ) {
   if (secret !== env.ADMIN_BOOTSTRAP_SECRET)
@@ -1837,7 +1852,8 @@ export async function listSportsCategories(
       items.map((item: any) =>
         mapSportTaxonomyItem(
           item,
-          counts.get(normalizeTaxonomyName(item.normalizedName || item.name)) || 0,
+          counts.get(normalizeTaxonomyName(item.normalizedName || item.name)) ||
+            0,
         ),
       ),
     ),
@@ -1850,7 +1866,11 @@ export async function createSportCategory(
 ) {
   const name = requireNormalizedText(dto.name, "name", 80);
   const icon = requireNormalizedText(dto.icon, "icon", 24);
-  const description = requireNormalizedText(dto.description, "description", 500);
+  const description = requireNormalizedText(
+    dto.description,
+    "description",
+    500,
+  );
   const normalizedName = normalizeTaxonomyName(name);
   const adminId = new mongoose.Types.ObjectId(adminUserId);
 
@@ -1967,7 +1987,8 @@ export async function listAgeGroupsCategories(
       items.map((item: any) =>
         mapAgeGroupTaxonomyItem(
           item,
-          counts.get(normalizeTaxonomyName(item.normalizedName || item.name)) || 0,
+          counts.get(normalizeTaxonomyName(item.normalizedName || item.name)) ||
+            0,
         ),
       ),
     ),
@@ -2146,7 +2167,11 @@ export async function listCoaches(query: AdminCoachesQuery = {}) {
 
 export async function getProgramOwnerDetails(id: string) {
   if (!mongoose.isValidObjectId(id)) {
-    throw new AppError("Program owner id is invalid", 422, ERRORS.VALIDATION_ERROR);
+    throw new AppError(
+      "Program owner id is invalid",
+      422,
+      ERRORS.VALIDATION_ERROR,
+    );
   }
 
   const owner = await OrganizationUserModel.findById(id)
@@ -2168,7 +2193,9 @@ export async function getProgramOwnerDetails(id: string) {
     throw new AppError("Program owner not found", 404, ERRORS.NOT_FOUND);
   }
 
-  const programs = await Program.find({ ownerId: new mongoose.Types.ObjectId(id) })
+  const programs = await Program.find({
+    ownerId: new mongoose.Types.ObjectId(id),
+  })
     .sort({ updatedAt: -1, createdAt: -1 })
     .select({
       ownerId: 1,
@@ -2359,7 +2386,9 @@ export async function listAdminProgramReviews(
     throw new AppError("Program id is invalid", 422, ERRORS.VALIDATION_ERROR);
   }
 
-  const exists = await Program.exists({ _id: new mongoose.Types.ObjectId(programId) });
+  const exists = await Program.exists({
+    _id: new mongoose.Types.ObjectId(programId),
+  });
   if (!exists) {
     throw new AppError("Program not found", 404, ERRORS.NOT_FOUND);
   }
@@ -2371,7 +2400,11 @@ export async function listAdminProgramReviews(
     sort: query.sortBy === "top" ? ("top" as const) : ("new" as const),
   };
 
-  const data = await reviewsService.listProgramReviews(programId, reviewQuery, true);
+  const data = await reviewsService.listProgramReviews(
+    programId,
+    reviewQuery,
+    true,
+  );
   const authorIds = data.items
     .map((item: any) => normalizeText(item.author?.id))
     .filter(Boolean);
@@ -2398,7 +2431,9 @@ export async function listAdminProgramReviews(
 
   const items = await Promise.all(
     data.items.map(async (item: any) => {
-      const author = item.author?.id ? authorMap.get(String(item.author.id)) : null;
+      const author = item.author?.id
+        ? authorMap.get(String(item.author.id))
+        : null;
       const response = item.coachResponse
         ? {
             authorLabel: "Your Response",
@@ -2414,7 +2449,9 @@ export async function listAdminProgramReviews(
       return {
         id: item.id,
         programId: item.programId || programId,
-        authorName: author ? buildDisplayName(author) : item.author?.name || "Anonymous user",
+        authorName: author
+          ? buildDisplayName(author)
+          : item.author?.name || "Anonymous user",
         authorAvatarUrl: author ? await resolveUserAvatar(author) : "",
         rating: toSafeNumber(item.overallRating, 0),
         date: item.createdAt,
@@ -2437,10 +2474,14 @@ export async function listAdminProgramReviews(
 }
 
 export async function suspendUser(id: string, reason?: string) {
-  await UserModel.findByIdAndUpdate(id, {
-    suspendedAt: new Date(),
-    suspensionReason: reason || "Suspended by admin",
-  }, { new: true });
+  await UserModel.findByIdAndUpdate(
+    id,
+    {
+      suspendedAt: new Date(),
+      suspensionReason: reason || "Suspended by admin",
+    },
+    { new: true },
+  );
 
   createNotification({
     userId: id,
@@ -2455,10 +2496,14 @@ export async function suspendUser(id: string, reason?: string) {
 }
 
 export async function unsuspendUser(id: string) {
-  await UserModel.findByIdAndUpdate(id, {
-    suspendedAt: null,
-    suspensionReason: null,
-  }, { new: true });
+  await UserModel.findByIdAndUpdate(
+    id,
+    {
+      suspendedAt: null,
+      suspensionReason: null,
+    },
+    { new: true },
+  );
 
   createNotification({
     userId: id,
@@ -2704,7 +2749,6 @@ export async function updateAdminReviewResponse(
   return { id: String(doc._id) };
 }
 
-
 function buildServiceProvidersFilter(query: AdminServiceProvidersQuery) {
   const andClauses: any[] = [];
 
@@ -2717,12 +2761,7 @@ function buildServiceProvidersFilter(query: AdminServiceProvidersQuery) {
   if (query.q) {
     const rx = new RegExp(escapeRegex(normalizeText(query.q)), "i");
     andClauses.push({
-      $or: [
-        { displayName: rx },
-        { email: rx },
-        { category: rx },
-        { city: rx },
-      ],
+      $or: [{ displayName: rx }, { email: rx }, { category: rx }, { city: rx }],
     });
   }
 
@@ -2769,12 +2808,18 @@ export async function listServiceProviders(
   const filter = buildServiceProvidersFilter(query);
 
   const [items, total] = await Promise.all([
-    Provider.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+    Provider.find(filter)
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
     Provider.countDocuments(filter),
   ]);
 
   return {
-    items: await Promise.all(items.map((item: any) => mapServiceProviderItem(item))),
+    items: await Promise.all(
+      items.map((item: any) => mapServiceProviderItem(item)),
+    ),
     page,
     limit,
     total,

@@ -406,21 +406,4 @@
  *               $ref: "#/components/schemas/ApiSuccess"
  */
 
-/**
- * @openapi
- * /profiles/vendor/me:
- *   get:
- *     tags: [Profiles]
- *     summary: Get vendor profile
- *     security:
- *       - bearerAuth: []
- *     responses:
- *       200:
- *         description: Success
- *         content:
- *           application/json:
- *             schema:
- *               $ref: "#/components/schemas/ApiSuccess"
- */
-
 export {};

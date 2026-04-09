@@ -10,6 +10,7 @@ import onboardingRoutes from "../onboarding/onboarding.routes";
 import parentRoutes from "./parent/parent.routes";
 import athleteRoutes from "./athlete/athlete.routes";
 import coachRoutes from "./coach/coach.routes";
+import vendorRoutes from "./vendor/vendor.routes";
 import * as profileViewController from "./view/profile.view.controller";
 import { viewUserProfileSchema } from "./view/profile.view.validators";
 import { sendSuccess } from "../../shared/utils/apiResponse";
@@ -24,6 +25,9 @@ router.use("/athlete", athleteRoutes);
 // Coach profile (full implementation)
 router.use("/coach", coachRoutes);
 
+// Vendor / Service-provider profile (full implementation)
+router.use("/vendor", vendorRoutes);
+
 router.get(
   "/users/:id",
   requireAuth,
@@ -31,7 +35,7 @@ router.get(
   profileViewController.getUserProfile,
 );
 
-function roleMeHandler(expectedRole: "organization" | "vendor") {
+function roleMeHandler(expectedRole: "organization") {
   return (req: Request, res: Response) => {
     const user = getAuthenticatedUser(req);
     return sendSuccess(
@@ -54,7 +58,5 @@ router.get(
 );
 
 router.get("/org/me", requireAuth, requireRole("organization"), roleMeHandler("organization"));
-
-router.get("/vendor/me", requireAuth, requireRole("vendor"), roleMeHandler("vendor"));
 
 export default router;
