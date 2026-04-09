@@ -16,8 +16,17 @@ export async function vendorMe(req: Request, res: Response, next: NextFunction) 
 export async function updateAbout(req: Request, res: Response, next: NextFunction) {
   try {
     const user = getAuthenticatedUser(req);
-    const data = await svc.updateVendorAbout(user.id, req.body);
-    return sendSuccess(res, data, "Vendor profile updated");
+    const data = await svc.updateVendorAbout(
+      user.id,
+      ((req as any).validated?.body || req.body) as any,
+    );
+    return sendSuccess(
+      res,
+      data,
+      data?.emailVerificationRequired
+        ? "Vendor profile updated. Verification code sent to the new email address."
+        : "Vendor profile updated",
+    );
   } catch (e) {
     next(e);
   }

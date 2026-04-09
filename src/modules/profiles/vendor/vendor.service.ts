@@ -3,13 +3,18 @@ import { logger } from "../../../config/logger";
 import { AppError } from "../../../middlewares/error.middleware";
 import { ERRORS } from "../../../shared/constants/errors";
 import {
+  randomNumericCode,
+  sha256,
+} from "../../../shared/utils/crypto";
+import {
   belongsToUserKeyPrefix,
   isS3Key,
   resolveMediaUrl,
 } from "../../../shared/utils/media";
 import { deleteObject } from "../../../shared/utils/s3";
+import { sendOtpEmail } from "../../../shared/services/email/email.service";
 import { createNotificationForAdmins } from "../../notifications/notifications.service";
-import { VendorUserModel } from "../../users/user.model";
+import { UserModel, VendorUserModel } from "../../users/user.model";
 import type {
   VendorAboutDTO,
   VendorDocumentDTO,
@@ -37,6 +42,14 @@ type VendorProfileState = {
   onboarding?: { step?: number; completed?: boolean };
 };
 
+type EmailVerificationState = {
+  codeHash?: string | null;
+  expiresAt?: Date | null;
+  attempts?: number;
+  lastSentAt?: Date | null;
+  resendCount?: number;
+};
+
 type VendorDoc = {
   _id: unknown;
   email: string;
@@ -44,6 +57,10 @@ type VendorDoc = {
   displayName?: string | null;
   avatarUrl?: string | null;
   isEmailVerified?: boolean;
+  refreshTokenHash?: string | null;
+  createdAt?: Date | string | null;
+  updatedAt?: Date | string | null;
+  emailVerification?: EmailVerificationState;
   vendor: VendorProfileState;
   save: () => Promise<VendorDoc>;
 };
@@ -57,10 +74,61 @@ function normalizeOptionalText(value: unknown) {
   return normalized || null;
 }
 
+function normalizeEmail(value: unknown) {
+  const normalized = String(value || "").trim().toLowerCase();
+  return normalized || null;
+}
+
 function uniqueStrings(values: unknown[]) {
   return Array.from(
     new Set(values.map((value) => normalizeText(value)).filter(Boolean)),
   );
+}
+
+function otpExpiry(minutes = 10) {
+  return new Date(Date.now() + minutes * 60 * 1000);
+}
+
+type EmailStateSnapshot = {
+  email: string;
+  isEmailVerified: boolean;
+  refreshTokenHash: string | null;
+  emailVerification: {
+    codeHash: string | null;
+    expiresAt: Date | null;
+    attempts: number;
+    lastSentAt: Date | null;
+    resendCount: number;
+  };
+};
+
+function captureEmailState(doc: VendorDoc): EmailStateSnapshot {
+  return {
+    email: doc.email,
+    isEmailVerified: !!doc.isEmailVerified,
+    refreshTokenHash: doc.refreshTokenHash || null,
+    emailVerification: {
+      codeHash: doc.emailVerification?.codeHash || null,
+      expiresAt: doc.emailVerification?.expiresAt || null,
+      attempts: Number(doc.emailVerification?.attempts || 0),
+      lastSentAt: doc.emailVerification?.lastSentAt || null,
+      resendCount: Number(doc.emailVerification?.resendCount || 0),
+    },
+  };
+}
+
+async function rollbackEmailState(doc: VendorDoc, snapshot: EmailStateSnapshot) {
+  doc.email = snapshot.email;
+  doc.isEmailVerified = snapshot.isEmailVerified;
+  doc.refreshTokenHash = snapshot.refreshTokenHash;
+  doc.emailVerification = {
+    codeHash: snapshot.emailVerification.codeHash,
+    expiresAt: snapshot.emailVerification.expiresAt,
+    attempts: snapshot.emailVerification.attempts,
+    lastSentAt: snapshot.emailVerification.lastSentAt,
+    resendCount: snapshot.emailVerification.resendCount,
+  };
+  await doc.save();
 }
 
 function normalizeRegistrationScope(value: unknown) {
@@ -217,6 +285,10 @@ async function formatVendorProfile(doc: VendorDoc) {
   const vendor = doc.vendor || {};
   const photoKey = normalizeOptionalText(vendor.photoUrl);
   const documentKeys = uniqueStrings(vendor.verification?.documentUrls || []);
+  const registrationDate =
+    doc.createdAt instanceof Date
+      ? doc.createdAt.toISOString().slice(0, 10)
+      : normalizeText(doc.createdAt).slice(0, 10) || null;
 
   const [photoUrl, documentUrls] = await Promise.all([
     photoKey ? resolveMediaUrl(photoKey) : Promise.resolve(""),
@@ -226,18 +298,29 @@ async function formatVendorProfile(doc: VendorDoc) {
   return {
     id: String(doc._id),
     email: doc.email || "",
+    companyEmail: doc.email || "",
     role: doc.role,
     displayName: doc.displayName || normalizeOptionalText(vendor.businessName),
     avatarUrl: photoUrl || doc.avatarUrl || "",
+    registrationDate,
+    companyName: normalizeOptionalText(vendor.businessName),
+    contactNumber: normalizeOptionalText(vendor.contactNumber),
+    sports: normalizeOptionalText(vendor.sport),
+    description: normalizeOptionalText(vendor.bio),
+    profileImageUrl: photoUrl || doc.avatarUrl || "",
     isEmailVerified: !!doc.isEmailVerified,
     vendor: {
       businessName: normalizeOptionalText(vendor.businessName),
       companyName: normalizeOptionalText(vendor.businessName),
+      email: doc.email || "",
+      companyEmail: doc.email || "",
       contactNumber: normalizeOptionalText(vendor.contactNumber),
       sport: normalizeOptionalText(vendor.sport),
+      sports: normalizeOptionalText(vendor.sport),
       cityLocation: normalizeOptionalText(vendor.cityLocation),
       bio: normalizeOptionalText(vendor.bio),
       description: normalizeOptionalText(vendor.bio),
+      registrationDate,
       photo: { key: photoKey, url: photoUrl },
       photoUrl,
       logo: { key: photoKey, url: photoUrl },
@@ -374,7 +457,9 @@ export async function getVendorProfile(userId: string) {
 
 export async function updateVendorAbout(userId: string, dto: VendorAboutDTO) {
   const doc = await getVendorById(userId);
-  const vendor = doc.vendor || {};
+  const vendor = { ...(doc.vendor || {}) };
+  const nextEmail = dto.email !== undefined ? normalizeEmail(dto.email) : null;
+  let emailVerificationRequired = false;
 
   const businessName = pickBusinessName(dto);
   const description = pickDescription(dto);
@@ -417,12 +502,74 @@ export async function updateVendorAbout(userId: string, dto: VendorAboutDTO) {
     doc.avatarUrl = nextPhotoKey;
   }
 
+  if (dto.email !== undefined) {
+    if (!nextEmail) {
+      throw new AppError(
+        "email is required",
+        422,
+        ERRORS.VALIDATION_ERROR,
+      );
+    }
+
+    if (nextEmail !== doc.email) {
+      const existingUser = await UserModel.findOne({
+        email: nextEmail,
+        _id: { $ne: doc._id },
+      })
+        .select("_id")
+        .lean();
+
+      if (existingUser) {
+        throw new AppError(
+          "Email already in use",
+          409,
+          ERRORS.CONFLICT,
+        );
+      }
+
+      const snapshot = captureEmailState(doc);
+      const code = randomNumericCode(6);
+
+      doc.email = nextEmail;
+      doc.isEmailVerified = false;
+      doc.refreshTokenHash = null;
+      doc.emailVerification = {
+        codeHash: sha256(code),
+        expiresAt: otpExpiry(10),
+        attempts: 0,
+        lastSentAt: new Date(),
+        resendCount: 0,
+      };
+
+      try {
+        await sendOtpEmail({
+          to: nextEmail,
+          code,
+          purpose: "verify_email",
+        });
+        emailVerificationRequired = true;
+      } catch {
+        await rollbackEmailState(doc, snapshot);
+        throw new AppError(
+          "Email delivery failed",
+          502,
+          "EMAIL_SEND_FAILED",
+        );
+      }
+    }
+  }
+
   buildOnboardingState(vendor, 1);
 
   doc.vendor = vendor;
   await doc.save();
 
-  return formatVendorProfile(doc);
+  const profile = await formatVendorProfile(doc);
+  return {
+    ...profile,
+    emailVerificationRequired,
+    logoutRequired: emailVerificationRequired,
+  };
 }
 
 export async function submitVendorDocuments(

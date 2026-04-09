@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { passwordSchema } from "../../shared/validators/passwordPolicy";
 
 export const updateMeSchema = z.object({
   body: z
@@ -19,8 +20,8 @@ export const changeMyPasswordSchema = z.object({
   body: z
     .object({
       currentPassword: z.string().min(1),
-      newPassword: z.string().min(8),
-      confirmPassword: z.string().min(8).optional(),
+      newPassword: passwordSchema,
+      confirmPassword: passwordSchema.optional(),
     })
     .refine(
       (value) =>

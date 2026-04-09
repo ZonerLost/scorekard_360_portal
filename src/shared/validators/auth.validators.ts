@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ROLES } from "../constants/roles";
+import { passwordSchema } from "./passwordPolicy";
 
 const nonVendorRoles = ROLES.filter((role) => role !== "vendor") as [
   "parent",
@@ -14,14 +15,14 @@ const s3KeySchema = z.string().trim().min(1);
 const genericRegisterBodySchema = z.object({
   role: z.enum(nonVendorRoles),
   email: z.string().email(),
-  password: z.string().min(8),
+  password: passwordSchema,
 });
 
 const vendorRegisterBodySchema = z
   .object({
     role: z.literal("vendor"),
     email: z.string().email(),
-    password: z.string().min(8),
+    password: passwordSchema,
     registrationScope: z
       .string()
       .trim()
@@ -131,7 +132,7 @@ export const resetPasswordSchema = z.object({
   body: z.object({
     email: z.string().email(),
     code: z.string().min(4).max(8),
-    newPassword: z.string().min(8),
+    newPassword: passwordSchema,
   }),
 });
 
@@ -139,8 +140,8 @@ export const acceptInviteSchema = z.object({
   body: z
     .object({
       token: z.string().min(20),
-      password: z.string().min(8),
-      confirmPassword: z.string().min(8).optional(),
+      password: passwordSchema,
+      confirmPassword: passwordSchema.optional(),
     })
     .refine(
       (value) =>

@@ -18,6 +18,7 @@ export type VendorRegistrationDTO = {
 export type VendorAboutDTO = {
   companyName?: string;
   businessName?: string;
+  email?: string;
   contactNumber?: string;
   description?: string;
   bio?: string;

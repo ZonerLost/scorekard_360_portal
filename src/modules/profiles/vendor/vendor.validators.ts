@@ -7,6 +7,7 @@ export const vendorAboutSchema = z.object({
     .object({
       companyName: z.string().trim().min(1).max(120).optional(),
       businessName: z.string().trim().min(1).max(120).optional(),
+      email: z.string().trim().email().max(160).optional(),
       contactNumber: z.string().trim().min(1).max(30).optional(),
       description: z.string().trim().min(1).max(1200).optional(),
       bio: z.string().trim().min(1).max(1200).optional(),

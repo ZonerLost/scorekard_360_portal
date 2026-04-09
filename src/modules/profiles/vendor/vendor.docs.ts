@@ -30,6 +30,9 @@
  *                 type: string
  *               businessName:
  *                 type: string
+ *               email:
+ *                 type: string
+ *                 format: email
  *               contactNumber:
  *                 type: string
  *               description:
@@ -72,6 +75,9 @@
  *                 type: string
  *               businessName:
  *                 type: string
+ *               email:
+ *                 type: string
+ *                 format: email
  *               contactNumber:
  *                 type: string
  *               description:
