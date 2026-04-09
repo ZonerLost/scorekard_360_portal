@@ -38,6 +38,8 @@ type VendorProfileState = {
   cityLocation?: string | null;
   photoUrl?: string | null;
   bio?: string | null;
+  phoneNumber?: string | null;
+  category?: string | null;
   verification?: VendorVerificationState;
   onboarding?: { step?: number; completed?: boolean };
 };
@@ -305,6 +307,8 @@ async function formatVendorProfile(doc: VendorDoc) {
     registrationDate,
     companyName: normalizeOptionalText(vendor.businessName),
     contactNumber: normalizeOptionalText(vendor.contactNumber),
+    phoneNumber: normalizeOptionalText((vendor as any).phoneNumber),
+    category: normalizeOptionalText((vendor as any).category),
     sports: normalizeOptionalText(vendor.sport),
     description: normalizeOptionalText(vendor.bio),
     profileImageUrl: photoUrl || doc.avatarUrl || "",
@@ -315,6 +319,8 @@ async function formatVendorProfile(doc: VendorDoc) {
       email: doc.email || "",
       companyEmail: doc.email || "",
       contactNumber: normalizeOptionalText(vendor.contactNumber),
+      phoneNumber: normalizeOptionalText((vendor as any).phoneNumber),
+      category: normalizeOptionalText((vendor as any).category),
       sport: normalizeOptionalText(vendor.sport),
       sports: normalizeOptionalText(vendor.sport),
       cityLocation: normalizeOptionalText(vendor.cityLocation),
@@ -457,7 +463,7 @@ export async function getVendorProfile(userId: string) {
 
 export async function updateVendorAbout(userId: string, dto: VendorAboutDTO) {
   const doc = await getVendorById(userId);
-  const vendor = { ...(doc.vendor || {}) };
+  const vendor = { ...(doc.vendor || {}) } as any;
   const nextEmail = dto.email !== undefined ? normalizeEmail(dto.email) : null;
   let emailVerificationRequired = false;
 
@@ -486,6 +492,14 @@ export async function updateVendorAbout(userId: string, dto: VendorAboutDTO) {
 
   if (dto.cityLocation !== undefined) {
     vendor.cityLocation = normalizeOptionalText(dto.cityLocation);
+  }
+
+  if (dto.phoneNumber !== undefined) {
+    vendor.phoneNumber = normalizeOptionalText(dto.phoneNumber);
+  }
+
+  if (dto.category !== undefined) {
+    vendor.category = normalizeOptionalText(dto.category);
   }
 
   if (photoCandidate) {

@@ -35,6 +35,11 @@
  *                 format: email
  *               contactNumber:
  *                 type: string
+ *               phoneNumber:
+ *                 type: string
+ *               category:
+ *                 type: string
+ *                 description: Service provider category (e.g. "training", "nutrition")
  *               description:
  *                 type: string
  *               sport:
@@ -80,6 +85,11 @@
  *                 format: email
  *               contactNumber:
  *                 type: string
+ *               phoneNumber:
+ *                 type: string
+ *               category:
+ *                 type: string
+ *                 description: Service provider category (e.g. "training", "nutrition")
  *               description:
  *                 type: string
  *               sport:

@@ -13,6 +13,8 @@ export const vendorAboutSchema = z.object({
       bio: z.string().trim().min(1).max(1200).optional(),
       sport: z.string().trim().min(1).max(80).optional(),
       cityLocation: z.string().trim().min(1).max(120).optional(),
+      phoneNumber: z.string().trim().min(1).max(30).optional(),
+      category: z.string().trim().min(1).max(80).optional(),
       photoUrl: s3KeySchema.optional(),
       companyLogoKey: s3KeySchema.optional(),
       logoKey: s3KeySchema.optional(),

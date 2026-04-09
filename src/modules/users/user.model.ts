@@ -314,6 +314,8 @@ const VendorSchema = new Schema({
     cityLocation: { type: String, default: null },
     photoUrl: { type: String, default: null },
     bio: { type: String, default: null },
+    phoneNumber: { type: String, default: null },
+    category: { type: String, default: null },
 
     verification: {
       status: {

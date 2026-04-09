@@ -27,6 +27,8 @@ export type VendorAboutDTO = {
   photoUrl?: string;
   companyLogoKey?: string;
   logoKey?: string;
+  phoneNumber?: string;
+  category?: string;
 };
 
 export type VendorDocumentDTO = {
