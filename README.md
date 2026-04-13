@@ -1,4 +1,3 @@
-````md
 # ScoreKard Backend
 
 A **Node.js + Express + TypeScript** backend for **ScoreKard**, featuring **JWT authentication (access/refresh)**, onboarding flows, profile modules, uploads, and **OTP email delivery**.
@@ -42,18 +41,18 @@ cd scorekard-backend
 npm install
 cp .env.example .env
 npm run dev
-````
+```
 
 API starts at:
 
-* `http://localhost:4000` (or your `PORT`)
-* `http://localhost:4000/health`
-* `http://localhost:4000/api/v1/health`
+- `http://localhost:4000` (or your `PORT`)
+- `http://localhost:4000/health`
+- `http://localhost:4000/api/v1/health`
 
 Swagger docs:
 
-* `http://localhost:5000/docs`
-* `http://localhost:5000/api/v1/docs.json`
+- `http://localhost:5000/docs`
+- `http://localhost:5000/api/v1/docs.json`
 
 ---
 
@@ -103,14 +102,14 @@ SMTP_REQUIRE_VERIFY=false
 
 `EMAIL_PROVIDER` supports:
 
-* `log` — development fallback (no real email sent)
-* `smtp` — real email delivery via SMTP
+- `log` — development fallback (no real email sent)
+- `smtp` — real email delivery via SMTP
 
 ### Gmail SMTP Example
 
 ```env
 EMAIL_PROVIDER=smtp
-EMAIL_FROM=Ektaa <dev.infinitisoftware@gmail.com>
+EMAIL_FROM=ScoreKard <dev.infinitisoftware@gmail.com>
 
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
@@ -124,15 +123,15 @@ SMTP_TLS_REJECT_UNAUTHORIZED=true
 
 Important notes:
 
-* Use a **Google App Password** (NOT your normal Google password).
-* App Password requires **2-Step Verification** enabled.
-* Remove spaces from the app password before saving to `.env`.
+- Use a **Google App Password** (NOT your normal Google password).
+- App Password requires **2-Step Verification** enabled.
+- Remove spaces from the app password before saving to `.env`.
 
 ### Legacy support
 
-* `EMAIL_PASSWORD` is deprecated.
-* If `SMTP_PASS` is missing and `EMAIL_PASSWORD` exists, fallback is used (with a warning).
-* If both exist, `SMTP_PASS` is preferred.
+- `EMAIL_PASSWORD` is deprecated.
+- If `SMTP_PASS` is missing and `EMAIL_PASSWORD` exists, fallback is used (with a warning).
+- If both exist, `SMTP_PASS` is preferred.
 
 ---
 
@@ -152,16 +151,22 @@ Base API prefix: `/api/v1`
 
 Main route groups:
 
-* `/auth`
-* `/onboarding`
-* `/profiles`
-* `/users`
-* `/admin`
-* `/uploads`
-* `/programs`
-* `/providers`
-* `/reviews`
-* `/watchlist`
+| Route | Description |
+|-------|-------------|
+| `/auth` | Registration, login, token refresh, OTP verification |
+| `/onboarding` | Post-registration onboarding flows |
+| `/profiles` | Athlete, parent, coach, vendor, organization profiles |
+| `/users` | User account management |
+| `/admin` | Admin panel operations |
+| `/uploads` | S3 presigned URL generation and media uploads |
+| `/programs` | Program CRUD, search, nearby, compare |
+| `/providers` | Provider listings and details |
+| `/reviews` | Program and provider reviews |
+| `/watchlist` | Bookmark and follow programs/providers |
+| `/notifications` | User notifications |
+| `/campaigns` | Marketing campaigns |
+| `/sponsored-programs` | Sponsored program listings |
+| `/coupons` | Coupon management |
 
 ---
 
@@ -171,9 +176,9 @@ Enabled **only** when `NODE_ENV=development`.
 
 Endpoints:
 
-* `GET /api/v1/_debug/email/test?to=<email>`
-* `POST /api/v1/_debug/email/test?to=<email>`
-* `POST /api/v1/_debug/email/test` with JSON body:
+- `GET /api/v1/_debug/email/test?to=<email>`
+- `POST /api/v1/_debug/email/test?to=<email>`
+- `POST /api/v1/_debug/email/test` with JSON body:
 
 ```json
 { "to": "someone@gmail.com" }
@@ -187,15 +192,15 @@ curl "http://localhost:4000/api/v1/_debug/email/test?to=someone@gmail.com"
 
 Response includes redacted runtime info:
 
-* `providerUsed`
-* `configuredProvider`
-* `smtpHost`
-* `smtpPort`
-* `secure`
-* `user`
-* `from`
-* `passLength`
-* `sendResult` (`sent` | `logged` | `failed`)
+- `providerUsed`
+- `configuredProvider`
+- `smtpHost`
+- `smtpPort`
+- `secure`
+- `user`
+- `from`
+- `passLength`
+- `sendResult` (`sent` | `logged` | `failed`)
 
 ---
 
@@ -203,52 +208,77 @@ Response includes redacted runtime info:
 
 ### Email Verification OTP
 
-* register
-* resend email code
+- register
+- resend email code
 
 ### Password Reset OTP
 
-* forgot password
-* reset password
+- forgot password
+- reset password
 
 Security behavior:
 
-* OTP stored **hashed** (`sha256`) in DB
-* OTP expiry: **10 minutes**
-* OTP is **never returned** in API responses
-* If email send fails, OTP fields are rolled back and API returns:
-
-  * `Email delivery failed` (`502`, `EMAIL_SEND_FAILED`)
+- OTP stored **hashed** (`sha256`) in DB
+- OTP expiry: **10 minutes**
+- OTP is **never returned** in API responses
+- If email send fails, OTP fields are rolled back and API returns:
+  - `Email delivery failed` (`502`, `EMAIL_SEND_FAILED`)
 
 ---
 
 ## Startup Behavior for SMTP
 
-* SMTP `verify` runs at boot when provider is `smtp`.
+- SMTP `verify` runs at boot when provider is `smtp`.
 
 Development behavior:
 
-* verify failure logs a warning
-* provider falls back to `log`
-* API still starts
+- verify failure logs a warning
+- provider falls back to `log`
+- API still starts
 
 Production behavior:
 
-* verify failure logs an error
-* if `SMTP_REQUIRE_VERIFY=true`, boot fails
+- verify failure logs an error
+- if `SMTP_REQUIRE_VERIFY=true`, boot fails
 
 ---
 
 ## Project Structure (Key Paths)
 
-* `src/server.ts` — bootstrapping
-* `src/app.ts` — express app wiring
-* `src/routes/index.ts` — API router composition
-* `src/config/env.ts` — core env config
-* `src/config/email.ts` — email env parsing / normalization
-* `src/shared/services/email/*` — email transport and senders
-* `src/modules/*` — feature modules (auth/users/onboarding/etc.)
-* `docs/*` — project docs
+```
+src/
+  server.ts                    # bootstrapping
+  app.ts                       # express app wiring
+  routes/index.ts              # API router composition
+  config/
+    env.ts                     # core env config
+    email.ts                   # email env parsing / normalization
+  shared/
+    services/email/*           # email transport and senders
+  modules/
+    auth/                      # JWT auth, register, login, OTP
+    onboarding/                # post-registration flows
+    profiles/
+      athlete/                 # athlete profile CRUD + follow programs
+      parent/                  # parent profile CRUD + link athletes
+      coach/                   # coach profiles
+      vendor/                  # vendor profiles
+      organization/            # organization profiles
+      view/                    # public profile view
+    users/                     # user account management
+    admin/                     # admin operations
+    uploads/                   # S3 presigned URLs
+    programs/                  # program CRUD, search, nearby, compare
+    providers/                 # provider listings
+    reviews/                   # reviews system
+    watchlist/                 # bookmark + follow (programs & providers)
+    notifications/             # user notifications
+    campaigns/                 # marketing campaigns
+    sponsored-programs/        # sponsored program listings
+    coupons/                   # coupon management
+    content/                   # content management
+docs/                          # project documentation
+```
 
 ---
 
@@ -261,31 +291,27 @@ Use Gmail SMTP config or run Mailhog / Mailpit.
 
 ### 2) Gmail `535 5.7.8 Username and Password not accepted`
 
-* Use App Password
-* Ensure account matches `SMTP_USER`
-* Remove spaces from app password
+- Use App Password
+- Ensure account matches `SMTP_USER`
+- Remove spaces from app password
 
 ### 3) `/_debug/email/test` returns 404
 
-* Ensure `NODE_ENV=development`
-* Call the correct URL: `/api/v1/_debug/email/test`
+- Ensure `NODE_ENV=development`
+- Call the correct URL: `/api/v1/_debug/email/test`
 
 ### 4) App fails at startup due env validation
 
 Ensure required keys in `.env` are set, especially:
 
-* `MONGO_URI`
-* JWT secrets
-* AWS keys / bucket / region
+- `MONGO_URI`
+- JWT secrets
+- AWS keys / bucket / region
 
 ---
 
 ## Security Notes
 
-* Never commit real secrets to GitHub.
-* Rotate credentials immediately if exposed.
-* Use your deployment platform’s secret manager (not plaintext secrets in repos).
-
----
-
-
+- Never commit real secrets to GitHub.
+- Rotate credentials immediately if exposed.
+- Use your deployment platform's secret manager (not plaintext secrets in repos).
