@@ -82,7 +82,12 @@ const options: Options = {
               enum: ["parent", "athlete", "coach", "organization", "admin"],
             },
             email: { type: "string", format: "email" },
-            password: { type: "string", minLength: 8 },
+            password: {
+              type: "string",
+              minLength: 8,
+              description:
+                "Min 8 chars. Must include letters, numbers, and at least one symbol.",
+            },
           },
         },
         RegisterVendorRequest: {
@@ -100,7 +105,12 @@ const options: Options = {
           properties: {
             role: { type: "string", enum: ["vendor"] },
             email: { type: "string", format: "email" },
-            password: { type: "string", minLength: 8 },
+            password: {
+              type: "string",
+              minLength: 8,
+              description:
+                "Min 8 chars. Must include letters, numbers, and at least one symbol.",
+            },
             registrationScope: {
               type: "string",
               description:

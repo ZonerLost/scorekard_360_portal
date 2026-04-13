@@ -274,6 +274,8 @@ const OrganizationSchema = new Schema({
     cityLocation: { type: String, default: null },
     photoUrl: { type: String, default: null },
     bio: { type: String, default: null },
+    contactNumber: { type: String, default: null },
+    category: { type: String, default: null },
 
     verification: {
       status: {

@@ -1,22 +1,12 @@
 import { z } from "zod";
-import { ROLES } from "../constants/roles";
 import { passwordSchema } from "./passwordPolicy";
-
-const nonVendorRoles = ROLES.filter((role) => role !== "vendor") as [
-  "parent",
-  "athlete",
-  "coach",
-  "organization",
-  "admin",
-];
 
 const s3KeySchema = z.string().trim().min(1);
 
-const genericRegisterBodySchema = z.object({
-  role: z.enum(nonVendorRoles),
+const baseRegisterFields = {
   email: z.string().email(),
   password: passwordSchema,
-});
+};
 
 const vendorRegisterBodySchema = z
   .object({
@@ -78,7 +68,14 @@ const vendorRegisterBodySchema = z
   });
 
 export const registerSchema = z.object({
-  body: z.union([genericRegisterBodySchema, vendorRegisterBodySchema]),
+  body: z.discriminatedUnion("role", [
+    z.object({ role: z.literal("parent"), ...baseRegisterFields }),
+    z.object({ role: z.literal("athlete"), ...baseRegisterFields }),
+    z.object({ role: z.literal("coach"), ...baseRegisterFields }),
+    z.object({ role: z.literal("organization"), ...baseRegisterFields }),
+    z.object({ role: z.literal("admin"), ...baseRegisterFields }),
+    vendorRegisterBodySchema,
+  ]),
 });
 
 export const signupUploadPresignSchema = z.object({
