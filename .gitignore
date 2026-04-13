@@ -7,3 +7,7 @@ build/
 *.log
 .DS_Store
 coverage/
+
+# Claude Code
+.claude/
+CLAUDE.md
