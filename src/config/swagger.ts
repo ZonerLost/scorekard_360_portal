@@ -93,7 +93,7 @@ const options: Options = {
         RegisterVendorRequest: {
           type: "object",
           description:
-            "Register a vendor (service-provider). Requires business info and at least one verification document. Use POST /auth/signup-upload/presign (public, no auth) to upload logo and documents BEFORE calling register.",
+            "Register a vendor (service-provider). Requires business info. Verification documents are optional at signup — submit later via POST /profiles/vendor/document. Use POST /auth/signup-upload/presign (public, no auth) to upload files.",
           required: [
             "role",
             "email",
@@ -147,17 +147,17 @@ const options: Options = {
             documentUrl: {
               type: "string",
               description:
-                "S3 key for verification doc. At least one document is required (via documentUrl, documentUrls, or documentKeys).",
+                "S3 key for verification doc. Optional at signup — can submit later via POST /profiles/vendor/document.",
             },
             documentUrls: {
               type: "array",
               items: { type: "string" },
-              description: "Array of S3 keys for verification docs.",
+              description: "Array of S3 keys for verification docs. Optional at signup.",
             },
             documentKeys: {
               type: "array",
               items: { type: "string" },
-              description: "Alias for documentUrls.",
+              description: "Alias for documentUrls. Optional at signup.",
             },
           },
         },

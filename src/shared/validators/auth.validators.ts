@@ -36,11 +36,6 @@ const vendorRegisterBodySchema = z
   .superRefine((value, ctx) => {
     const businessName = String(value.companyName || value.businessName || "").trim();
     const description = String(value.description || value.bio || "").trim();
-    const documentKeys = [
-      ...(value.documentUrls || []),
-      ...(value.documentKeys || []),
-      ...(value.documentUrl ? [value.documentUrl] : []),
-    ].map((item) => item.trim());
 
     if (!businessName) {
       ctx.addIssue({
@@ -55,14 +50,6 @@ const vendorRegisterBodySchema = z
         code: z.ZodIssueCode.custom,
         message: "description is required",
         path: ["description"],
-      });
-    }
-
-    if (!documentKeys.length) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "At least one verification document is required",
-        path: ["documentKeys"],
       });
     }
   });
