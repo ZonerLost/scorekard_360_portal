@@ -12,7 +12,7 @@ export type AdminDashboardQuery = {
 };
 
 export type AdminUserStatus = "active" | "inactive";
-export type AdminUserDocumentStatus = "approved" | "rejected" | "pending";
+export type AdminUserDocumentStatus = "approved" | "rejected" | "pending" | "none";
 
 export type AdminUsersQuery = {
   page?: number;
@@ -23,7 +23,7 @@ export type AdminUsersQuery = {
   document?: AdminUserDocumentStatus;
 };
 
-export type AdminDocumentsVerifyTab = "users" | "programOwner" | "coach";
+export type AdminDocumentsVerifyTab = "users" | "programOwner" | "coach" | "vendor";
 
 export type AdminDocumentsVerifyQuery = {
   tab?: AdminDocumentsVerifyTab;

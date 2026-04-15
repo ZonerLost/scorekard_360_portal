@@ -162,6 +162,13 @@ router.patch(
   c.verifyCoach,
 );
 
+router.patch(
+  "/verify/vendor/:id",
+  requireAuth,
+  requireRole("admin"),
+  c.verifyVendor,
+);
+
 router.get(
   "/reviews/moderation-queue",
   requireAuth,
