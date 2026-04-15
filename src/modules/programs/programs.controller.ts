@@ -224,3 +224,57 @@ export async function compare(req: Request, res: Response, next: NextFunction) {
     next(e);
   }
 }
+
+export async function inviteCoach(req: Request, res: Response, next: NextFunction) {
+  try {
+    assertObjectId(req.params.id);
+    const user = getAuthenticatedUser(req);
+    const email = String(req.body.email || "").trim();
+    if (!email) throw new AppError("email is required", 422);
+    const data = await svc.inviteCoach(user.id, String(req.params.id), email);
+    return sendSuccess(res, data, "Coach invited", 201);
+  } catch (e) {
+    next(e);
+  }
+}
+
+export async function listProgramInvites(req: Request, res: Response, next: NextFunction) {
+  try {
+    assertObjectId(req.params.id);
+    const user = getAuthenticatedUser(req);
+    const data = await svc.listProgramInvites(user.id, String(req.params.id));
+    return sendSuccess(res, { items: data });
+  } catch (e) {
+    next(e);
+  }
+}
+
+export async function listMyCoachInvites(req: Request, res: Response, next: NextFunction) {
+  try {
+    const user = getAuthenticatedUser(req);
+    const data = await svc.listMyCoachInvites(user.id);
+    return sendSuccess(res, { items: data });
+  } catch (e) {
+    next(e);
+  }
+}
+
+export async function acceptCoachInvite(req: Request, res: Response, next: NextFunction) {
+  try {
+    const user = getAuthenticatedUser(req);
+    const data = await svc.respondToCoachInvite(user.id, String(req.params.inviteId), "accept");
+    return sendSuccess(res, data, "Invite accepted");
+  } catch (e) {
+    next(e);
+  }
+}
+
+export async function declineCoachInvite(req: Request, res: Response, next: NextFunction) {
+  try {
+    const user = getAuthenticatedUser(req);
+    const data = await svc.respondToCoachInvite(user.id, String(req.params.inviteId), "decline");
+    return sendSuccess(res, data, "Invite declined");
+  } catch (e) {
+    next(e);
+  }
+}

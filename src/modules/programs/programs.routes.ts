@@ -16,6 +16,11 @@ router.get("/my", requireAuth, c.listMy); // owner's programs (must be before /:
 
 router.get("/", c.search); // GET /programs — alias for /programs/search
 
+// Coach invite routes — static path must come before /:id
+router.get("/coaches/invites/me", requireAuth, c.listMyCoachInvites);
+router.post("/coaches/invites/:inviteId/accept", requireAuth, c.acceptCoachInvite);
+router.post("/coaches/invites/:inviteId/decline", requireAuth, c.declineCoachInvite);
+
 router.get("/:id", c.getPublic);
 
 router.post("/", requireAuth, c.create);
@@ -29,5 +34,9 @@ router.post("/:id/unpublish", requireAuth, c.unpublish);
 router.post("/:id/follow", requireAuth, c.follow);
 
 router.post("/:id/unfollow", requireAuth, c.unfollow);
+
+// Program-specific coach invite routes (owner actions)
+router.post("/:id/coaches/invite", requireAuth, c.inviteCoach);
+router.get("/:id/coaches/invites", requireAuth, c.listProgramInvites);
 
 export default router;

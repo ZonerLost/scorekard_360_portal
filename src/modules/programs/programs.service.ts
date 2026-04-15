@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import Program from "./program.model";
+import CoachInvite from "./coachInvite.model";
 import type {
   CreateProgramDTO,
   SearchProgramsQuery,
@@ -12,6 +13,8 @@ import {
   buildGeoQuery,
 } from "./programs.utils";
 import { resolveMediaUrl } from "../../shared/utils/mediaUrl";
+import { UserModel } from "../users/user.model";
+import { createNotification } from "../notifications/notifications.service";
 
 type ProgramDocLike = {
   _id: mongoose.Types.ObjectId | string;
@@ -666,4 +669,214 @@ export async function comparePrograms(
       };
     }),
   );
+}
+
+// ─── Coach Invite ────────────────────────────────────────────────────────────
+
+const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+
+function formatInvite(doc: any) {
+  return {
+    id: String(doc._id),
+    programId: String(doc.programId),
+    invitedEmail: doc.invitedEmail,
+    coachId: doc.coachId ? String(doc.coachId) : null,
+    status: doc.status,
+    expiresAt: doc.expiresAt,
+    createdAt: doc.createdAt,
+  };
+}
+
+export async function inviteCoach(
+  ownerId: string,
+  programId: string,
+  email: string,
+) {
+  if (!mongoose.isValidObjectId(programId)) {
+    throw new AppError("Program not found", 404);
+  }
+
+  const program: any = await Program.findById(programId).lean();
+  if (!program) throw new AppError("Program not found", 404);
+  if (String(program.ownerId) !== String(ownerId)) {
+    throw new AppError("Not allowed", 403);
+  }
+
+  const normalizedEmail = String(email).toLowerCase().trim();
+
+  // Prevent duplicate pending invite
+  const existing = await CoachInvite.findOne({
+    programId: new mongoose.Types.ObjectId(programId),
+    invitedEmail: normalizedEmail,
+    status: "pending",
+  }).lean();
+
+  if (existing) {
+    throw new AppError("A pending invite already exists for this email", 409);
+  }
+
+  // Resolve coach user if they already have an account
+  const coachUser: any = await UserModel.findOne({
+    email: normalizedEmail,
+    role: "coach",
+  })
+    .select("_id displayName")
+    .lean();
+
+  const invite = await CoachInvite.create({
+    programId: new mongoose.Types.ObjectId(programId),
+    invitedBy: new mongoose.Types.ObjectId(ownerId),
+    invitedEmail: normalizedEmail,
+    coachId: coachUser ? coachUser._id : null,
+    status: "pending",
+    expiresAt: new Date(Date.now() + INVITE_TTL_MS),
+  });
+
+  // Notify coach in-app if they have an account
+  if (coachUser) {
+    await createNotification({
+      userId: String(coachUser._id),
+      type: "coach_application",
+      title: "Coach Invite",
+      message: `You have been invited to coach "${program.name}".`,
+      entityType: "program",
+      entityId: programId,
+      meta: { inviteId: String(invite._id) },
+    }).catch(() => {}); // non-critical
+  }
+
+  return formatInvite(invite);
+}
+
+export async function listProgramInvites(ownerId: string, programId: string) {
+  if (!mongoose.isValidObjectId(programId)) {
+    throw new AppError("Program not found", 404);
+  }
+
+  const program: any = await Program.findById(programId).select("ownerId").lean();
+  if (!program) throw new AppError("Program not found", 404);
+  if (String(program.ownerId) !== String(ownerId)) {
+    throw new AppError("Not allowed", 403);
+  }
+
+  const invites = await CoachInvite.find({
+    programId: new mongoose.Types.ObjectId(programId),
+  })
+    .sort({ createdAt: -1 })
+    .lean();
+
+  return invites.map(formatInvite);
+}
+
+export async function listMyCoachInvites(coachUserId: string) {
+  const coachUser: any = await UserModel.findById(coachUserId)
+    .select("email")
+    .lean();
+  if (!coachUser) throw new AppError("User not found", 404);
+
+  const invites = await CoachInvite.find({
+    $or: [
+      { coachId: new mongoose.Types.ObjectId(coachUserId) },
+      { invitedEmail: coachUser.email.toLowerCase() },
+    ],
+    status: "pending",
+    expiresAt: { $gt: new Date() },
+  })
+    .sort({ createdAt: -1 })
+    .lean();
+
+  // Enrich with program names
+  const programIds = invites.map((inv: any) => inv.programId);
+  const programs: any[] = await Program.find({ _id: { $in: programIds } })
+    .select("name type sports city")
+    .lean();
+  const programMap = new Map(programs.map((p) => [String(p._id), p]));
+
+  return invites.map((inv: any) => {
+    const prog = programMap.get(String(inv.programId));
+    return {
+      ...formatInvite(inv),
+      program: prog
+        ? {
+            id: String(prog._id),
+            name: prog.name,
+            type: prog.type,
+            sports: prog.sports || [],
+            city: prog.city || "",
+          }
+        : null,
+    };
+  });
+}
+
+export async function respondToCoachInvite(
+  coachUserId: string,
+  inviteId: string,
+  action: "accept" | "decline",
+) {
+  if (!mongoose.isValidObjectId(inviteId)) {
+    throw new AppError("Invite not found", 404);
+  }
+
+  const coachUser: any = await UserModel.findById(coachUserId).lean();
+  if (!coachUser) throw new AppError("User not found", 404);
+
+  const invite: any = await CoachInvite.findById(inviteId);
+  if (!invite) throw new AppError("Invite not found", 404);
+
+  const emailMatch =
+    invite.invitedEmail === coachUser.email.toLowerCase() ||
+    (invite.coachId && String(invite.coachId) === String(coachUserId));
+
+  if (!emailMatch) throw new AppError("Invite not found", 404);
+
+  if (invite.status !== "pending") {
+    throw new AppError(`Invite is already ${invite.status}`, 409);
+  }
+
+  if (invite.expiresAt < new Date()) {
+    throw new AppError("Invite has expired", 410);
+  }
+
+  invite.status = action === "accept" ? "accepted" : "declined";
+  invite.coachId = new mongoose.Types.ObjectId(coachUserId);
+  await invite.save();
+
+  if (action === "accept") {
+    // Populate headCoach on the program from coach's profile
+    const coachProfile = (coachUser as any).coach || {};
+    await Program.findByIdAndUpdate(invite.programId, {
+      $set: {
+        headCoach: {
+          userId: new mongoose.Types.ObjectId(coachUserId),
+          name:
+            String(coachProfile.fullName || coachUser.displayName || coachUser.email).trim() ||
+            coachUser.email,
+          photoKey: coachProfile.photoUrl || null,
+          email: coachUser.email,
+          sport: (coachProfile.sports || [])[0] || null,
+          experienceYears: Number(coachProfile.experienceYears) || 0,
+          description: coachProfile.bio || "",
+          certifications: coachProfile.certifications || [],
+          specializations: coachProfile.specializations || [],
+          currentTeams: coachProfile.currentTeams || [],
+          achievements: coachProfile.achievements || [],
+        },
+        lastActivityAt: new Date(),
+      },
+    });
+
+    // Notify program owner
+    await createNotification({
+      userId: String(invite.invitedBy),
+      type: "coach_application",
+      title: "Coach Accepted Invite",
+      message: `${coachProfile.fullName || coachUser.email} accepted your coach invite.`,
+      entityType: "program",
+      entityId: String(invite.programId),
+      meta: { inviteId: String(invite._id), coachId: coachUserId },
+    }).catch(() => {});
+  }
+
+  return formatInvite(invite);
 }

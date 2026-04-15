@@ -394,14 +394,6 @@ export async function bootstrapVendorRegistration(
     );
   }
 
-  if (!documentCandidates.length) {
-    throw new AppError(
-      "At least one verification document is required",
-      422,
-      ERRORS.VALIDATION_ERROR,
-    );
-  }
-
   const photoKey = photoCandidate
     ? assertVendorMediaKey({
         key: photoCandidate,
@@ -422,24 +414,41 @@ export async function bootstrapVendorRegistration(
     }),
   );
 
+  // Safely extract plain object from Mongoose subdocument to avoid cast errors
+  const existingVendor =
+    typeof (userDoc.vendor as any)?.toObject === "function"
+      ? (userDoc.vendor as any).toObject()
+      : userDoc.vendor || {};
+
+  const hasDocuments = documentKeys.length > 0;
+
   userDoc.vendor = {
-    ...(userDoc.vendor || {}),
+    ...existingVendor,
     businessName,
     contactNumber: normalizeOptionalText(dto.contactNumber),
     sport: normalizeOptionalText(dto.sport),
     cityLocation: normalizeOptionalText(dto.cityLocation),
     photoUrl: photoKey,
     bio: description,
-    verification: {
-      status: "pending",
-      documentUrls: documentKeys,
-      submittedAt: new Date(),
-      reviewedAt: null,
-      notes: null,
-    },
+    onboarding: existingVendor.onboarding || { step: 0, completed: false },
+    verification: hasDocuments
+      ? {
+          status: "pending",
+          documentUrls: documentKeys,
+          submittedAt: new Date(),
+          reviewedAt: null,
+          notes: null,
+        }
+      : existingVendor.verification || {
+          status: "none",
+          documentUrls: [],
+          submittedAt: null,
+          reviewedAt: null,
+          notes: null,
+        },
   };
 
-  buildOnboardingState(userDoc.vendor, 2);
+  buildOnboardingState(userDoc.vendor, hasDocuments ? 2 : 1);
 
   userDoc.displayName = businessName;
   userDoc.avatarUrl = photoKey;
@@ -463,7 +472,11 @@ export async function getVendorProfile(userId: string) {
 
 export async function updateVendorAbout(userId: string, dto: VendorAboutDTO) {
   const doc = await getVendorById(userId);
-  const vendor = { ...(doc.vendor || {}) } as any;
+  const vendorRaw =
+    typeof (doc.vendor as any)?.toObject === "function"
+      ? (doc.vendor as any).toObject()
+      : doc.vendor || {};
+  const vendor = { ...vendorRaw } as any;
   const nextEmail = dto.email !== undefined ? normalizeEmail(dto.email) : null;
   let emailVerificationRequired = false;
 
@@ -591,7 +604,11 @@ export async function submitVendorDocuments(
   dto: VendorDocumentDTO,
 ) {
   const doc = await getVendorById(userId);
-  const vendor = doc.vendor || {};
+  const vendorRaw =
+    typeof (doc.vendor as any)?.toObject === "function"
+      ? (doc.vendor as any).toObject()
+      : doc.vendor || {};
+  const vendor = { ...vendorRaw } as any;
   const documentKeys = pickDocumentKeys(dto);
 
   if (!documentKeys.length) {

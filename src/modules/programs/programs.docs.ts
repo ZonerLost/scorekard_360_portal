@@ -461,4 +461,188 @@
  *               $ref: "#/components/schemas/ApiError"
  */
 
+/**
+ * @openapi
+ * /programs/{id}/coaches/invite:
+ *   post:
+ *     tags: [Programs]
+ *     summary: Invite a coach to a program (owner only)
+ *     description: >
+ *       The program owner invites a coach by email. If the coach already has a
+ *       ScoreKard account they will receive an in-app notification. A pending
+ *       invite expires after 7 days. A coach can be head-coach of more than one
+ *       program — each program stores its own embedded headCoach record.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Program ID
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [email]
+ *             properties:
+ *               email:
+ *                 type: string
+ *                 format: email
+ *                 description: Email address of the coach to invite
+ *     responses:
+ *       201:
+ *         description: Invite created
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiSuccess"
+ *       403:
+ *         description: Not the program owner
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
+ *       404:
+ *         description: Program not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
+ *       409:
+ *         description: Pending invite already exists for this email
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
+ */
+
+/**
+ * @openapi
+ * /programs/{id}/coaches/invites:
+ *   get:
+ *     tags: [Programs]
+ *     summary: List coach invites for a program (owner only)
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Program ID
+ *     responses:
+ *       200:
+ *         description: List of invites
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiSuccess"
+ *       403:
+ *         description: Not the program owner
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
+ */
+
+/**
+ * @openapi
+ * /programs/coaches/invites/me:
+ *   get:
+ *     tags: [Programs]
+ *     summary: List pending coach invites for the authenticated coach
+ *     description: Returns all pending, non-expired invites sent to the coach's email or user account. Includes basic program info.
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: List of pending invites
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiSuccess"
+ */
+
+/**
+ * @openapi
+ * /programs/coaches/invites/{inviteId}/accept:
+ *   post:
+ *     tags: [Programs]
+ *     summary: Accept a coach invite
+ *     description: >
+ *       The invited coach accepts the invite. The program's headCoach field is
+ *       updated with the coach's profile data. The program owner receives an
+ *       in-app notification. A coach may accept invites for multiple programs —
+ *       each program maintains its own headCoach record independently.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: inviteId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Invite ID
+ *     responses:
+ *       200:
+ *         description: Invite accepted, program headCoach updated
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiSuccess"
+ *       404:
+ *         description: Invite not found or does not belong to this coach
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
+ *       409:
+ *         description: Invite already responded to
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
+ *       410:
+ *         description: Invite has expired
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
+ */
+
+/**
+ * @openapi
+ * /programs/coaches/invites/{inviteId}/decline:
+ *   post:
+ *     tags: [Programs]
+ *     summary: Decline a coach invite
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: inviteId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Invite ID
+ *     responses:
+ *       200:
+ *         description: Invite declined
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiSuccess"
+ *       404:
+ *         description: Invite not found or does not belong to this coach
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
+ */
+
 export {};
