@@ -13,6 +13,7 @@ import {
   OrganizationUserModel,
   ParentUserModel,
   UserModel,
+  VendorUserModel,
 } from "../users/user.model";
 import Review from "../reviews/review.model";
 import * as reviewsService from "../reviews/reviews.service";
@@ -47,6 +48,7 @@ const documentVerifyRoleSet = new Set([
   "athlete",
   "coach",
   "organization",
+  "vendor",
 ]);
 
 function isRole(value: unknown): value is Role {
@@ -55,7 +57,7 @@ function isRole(value: unknown): value is Role {
 
 function isDocumentVerifyRole(
   value: unknown,
-): value is "parent" | "athlete" | "coach" | "organization" {
+): value is "parent" | "athlete" | "coach" | "organization" | "vendor" {
   return typeof value === "string" && documentVerifyRoleSet.has(value);
 }
 
@@ -481,13 +483,14 @@ function mapDocumentStatus(user: any): AdminUserDocumentStatus {
         : user.role === "coach"
           ? normalizeText(user.coach?.verification?.status).toLowerCase()
           : user.role === "organization"
-            ? normalizeText(
-                user.organization?.verification?.status,
-              ).toLowerCase()
-            : "";
+            ? normalizeText(user.organization?.verification?.status).toLowerCase()
+            : user.role === "vendor"
+              ? normalizeText(user.vendor?.verification?.status).toLowerCase()
+              : "";
 
   if (raw === "approved") return "approved";
   if (raw === "rejected") return "rejected";
+  if (raw === "none") return "none";
   return "pending";
 }
 
@@ -500,7 +503,9 @@ function getDocumentNotes(user: any) {
         ? user.coach?.verification?.notes || ""
         : user.role === "organization"
           ? user.organization?.verification?.notes || ""
-          : "";
+          : user.role === "vendor"
+            ? user.vendor?.verification?.notes || ""
+            : "";
 }
 
 function getVerificationState(user: any) {
@@ -512,15 +517,26 @@ function getVerificationState(user: any) {
         ? user.coach?.verification || null
         : user.role === "organization"
           ? user.organization?.verification || null
-          : null;
+          : user.role === "vendor"
+            ? user.vendor?.verification || null
+            : null;
+}
+
+function getVerificationDocumentKeys(user: any): string[] {
+  if (user.role === "vendor") {
+    const urls = (user.vendor?.verification?.documentUrls || []) as unknown[];
+    return urls.map(normalizeText).filter(Boolean);
+  }
+  const singleKey = normalizeText(getVerificationState(user)?.documentUrl);
+  return singleKey ? [singleKey] : [];
 }
 
 function getVerificationDocumentKey(user: any) {
-  return normalizeText(getVerificationState(user)?.documentUrl);
+  return getVerificationDocumentKeys(user)[0] || "";
 }
 
 function hasVerificationDocument(user: any) {
-  return Boolean(getVerificationDocumentKey(user));
+  return getVerificationDocumentKeys(user).length > 0;
 }
 
 function mapDocumentVerifyRoleLabel(user: any) {
@@ -532,11 +548,13 @@ function mapDocumentVerifyRoleLabel(user: any) {
         ? "Coach"
         : user.role === "organization"
           ? "Program Owner"
-          : toTitleCase(user.role);
+          : user.role === "vendor"
+            ? "Vendor"
+            : toTitleCase(user.role);
 }
 
 function getVerificationDocumentField(
-  role: "parent" | "athlete" | "coach" | "organization",
+  role: "parent" | "athlete" | "coach" | "organization" | "vendor",
 ) {
   return role === "parent"
     ? "parent.verification.documentUrl"
@@ -544,11 +562,13 @@ function getVerificationDocumentField(
       ? "athlete.verification.documentUrl"
       : role === "coach"
         ? "coach.verification.documentUrl"
-        : "organization.verification.documentUrl";
+        : role === "vendor"
+          ? "vendor.verification.documentUrls"
+          : "organization.verification.documentUrl";
 }
 
 function getVerificationStatusField(
-  role: "parent" | "athlete" | "coach" | "organization",
+  role: "parent" | "athlete" | "coach" | "organization" | "vendor",
 ) {
   return role === "parent"
     ? "parent.verification.status"
@@ -556,19 +576,25 @@ function getVerificationStatusField(
       ? "athlete.verification.status"
       : role === "coach"
         ? "coach.verification.status"
-        : "organization.verification.status";
+        : role === "vendor"
+          ? "vendor.verification.status"
+          : "organization.verification.status";
 }
 
 function buildHasDocumentClause(
-  role: "parent" | "athlete" | "coach" | "organization",
+  role: "parent" | "athlete" | "coach" | "organization" | "vendor",
 ) {
+  if (role === "vendor") {
+    // vendor uses an array of document URLs — check at least one element exists
+    return { "vendor.verification.documentUrls.0": { $exists: true } };
+  }
   return {
     [getVerificationDocumentField(role)]: { $exists: true, $nin: ["", null] },
   };
 }
 
 function buildDocumentStatusClause(
-  role: "parent" | "athlete" | "coach" | "organization",
+  role: "parent" | "athlete" | "coach" | "organization" | "vendor",
   status: AdminUserDocumentStatus,
 ) {
   const field = getVerificationStatusField(role);
@@ -577,6 +603,15 @@ function buildDocumentStatusClause(
     return {
       $or: [
         { [field]: { $in: ["pending", "none", null] } },
+        { [field]: { $exists: false } },
+      ],
+    };
+  }
+
+  if (status === "none") {
+    return {
+      $or: [
+        { [field]: { $in: ["none", null] } },
         { [field]: { $exists: false } },
       ],
     };
@@ -593,7 +628,9 @@ function buildDocumentsVerifyScopeClause(
       ? (["organization"] as const)
       : query.tab === "coach"
         ? (["coach"] as const)
-        : (["parent", "athlete"] as const);
+        : query.tab === "vendor"
+          ? (["vendor"] as const)
+          : (["parent", "athlete"] as const);
 
   const clauses = roles.map((role) => {
     const andClauses: Record<string, unknown>[] = [{ role }];
@@ -630,6 +667,7 @@ function buildDocumentsVerifyFilter(query: AdminDocumentsVerifyQuery) {
         { "athlete.fullName": rx },
         { "coach.fullName": rx },
         { "organization.name": rx },
+        { "vendor.businessName": rx },
       ],
     });
   }
@@ -695,6 +733,7 @@ async function mapAdminUser(user: any) {
 
 async function mapDocumentsVerifyListItem(user: any) {
   const verification = getVerificationState(user);
+  const docKeys = getVerificationDocumentKeys(user);
 
   return {
     id: String(user._id),
@@ -704,16 +743,16 @@ async function mapDocumentsVerifyListItem(user: any) {
     status: mapDocumentStatus(user),
     submittedAt: verification?.submittedAt || null,
     reviewedAt: verification?.reviewedAt || null,
-    documentsCount: hasVerificationDocument(user) ? 1 : 0,
-    hasDocuments: hasVerificationDocument(user),
+    documentsCount: docKeys.length,
+    hasDocuments: docKeys.length > 0,
   };
 }
 
 async function mapDocumentsVerifyDetails(user: any) {
   const verification = getVerificationState(user);
-  const documentKey = getVerificationDocumentKey(user);
+  const documentKeys = getVerificationDocumentKeys(user);
 
-  if (!documentKey) {
+  if (!documentKeys.length) {
     throw new AppError(
       "Verification document not found",
       404,
@@ -721,14 +760,9 @@ async function mapDocumentsVerifyDetails(user: any) {
     );
   }
 
-  const documentUrl = await resolveStoredDocumentUrl(documentKey);
-  if (!documentUrl) {
-    throw new AppError(
-      "Verification document URL could not be resolved",
-      422,
-      ERRORS.VALIDATION_ERROR,
-    );
-  }
+  const documentUrls = await Promise.all(
+    documentKeys.map((key) => resolveStoredDocumentUrl(key)),
+  );
 
   return {
     id: String(user._id),
@@ -739,15 +773,13 @@ async function mapDocumentsVerifyDetails(user: any) {
     submittedAt: verification?.submittedAt || null,
     reviewedAt: verification?.reviewedAt || null,
     notes: getDocumentNotes(user),
-    documents: [
-      {
-        id: `${String(user._id)}:verification`,
-        key: documentKey,
-        name: deriveDocumentName(documentKey),
-        sizeLabel: "Size unavailable",
-        url: documentUrl,
-      },
-    ],
+    documents: documentKeys.map((key, i) => ({
+      id: `${String(user._id)}:verification:${i}`,
+      key,
+      name: deriveDocumentName(key),
+      sizeLabel: "Size unavailable",
+      url: documentUrls[i] || "",
+    })),
   };
 }
 
@@ -1193,7 +1225,7 @@ async function countDocumentVerificationRequestsByStatus(
 ) {
   const statusFilter = status === "pending" ? "pending" : "approved";
 
-  const [parentCount, athleteCount, coachCount, organizationCount] =
+  const [parentCount, athleteCount, coachCount, organizationCount, vendorCount] =
     await Promise.all([
       ParentUserModel.countDocuments({
         "parent.verification.status": statusFilter,
@@ -1211,13 +1243,18 @@ async function countDocumentVerificationRequestsByStatus(
         "organization.verification.status": statusFilter,
         "organization.verification.documentUrl": { $exists: true, $ne: null },
       }),
+      VendorUserModel.countDocuments({
+        "vendor.verification.status": statusFilter,
+        "vendor.verification.documentUrls.0": { $exists: true },
+      }),
     ]);
 
   return (
     toSafeNumber(parentCount) +
     toSafeNumber(athleteCount) +
     toSafeNumber(coachCount) +
-    toSafeNumber(organizationCount)
+    toSafeNumber(organizationCount) +
+    toSafeNumber(vendorCount)
   );
 }
 
@@ -1710,6 +1747,7 @@ export async function listDocumentsVerify(
         athlete: 1,
         coach: 1,
         organization: 1,
+        vendor: 1,
       })
       .lean(),
     UserModel.countDocuments(filter),
@@ -1747,6 +1785,7 @@ export async function getDocumentVerifyDetails(id: string) {
       athlete: 1,
       coach: 1,
       organization: 1,
+      vendor: 1,
     })
     .lean();
 
@@ -1801,6 +1840,7 @@ export async function updateDocumentVerifyStatus(
       athlete: 1,
       coach: 1,
       organization: 1,
+      vendor: 1,
     })
     .lean();
 
@@ -1828,6 +1868,8 @@ export async function updateDocumentVerifyStatus(
     await verifyAthlete(id, nextStatus, sanitizedNotes);
   } else if (user.role === "coach") {
     await verifyCoach(id, nextStatus, sanitizedNotes);
+  } else if (user.role === "vendor") {
+    await verifyVendor(id, nextStatus, sanitizedNotes);
   } else {
     await verifyOrganization(id, nextStatus, sanitizedNotes);
   }
@@ -2661,6 +2703,42 @@ export async function verifyCoach(
 
   if (!user) {
     throw new AppError("Coach not found", 404, ERRORS.NOT_FOUND);
+  }
+
+  createNotification({
+    userId: id,
+    type: "verification_status",
+    title: "Verification update",
+    message: `Your verification status has been ${status}.`,
+    entityType: "user",
+    entityId: id,
+    meta: { status, notes: notes ?? null },
+  }).catch(() => null);
+
+  return { status };
+}
+
+export async function verifyVendor(
+  id: string,
+  status: "approved" | "rejected",
+  notes?: string,
+) {
+  const user = await VendorUserModel.findByIdAndUpdate(
+    id,
+    {
+      $set: {
+        "vendor.verification.status": status,
+        "vendor.verification.reviewedAt": new Date(),
+        "vendor.verification.notes": notes ?? null,
+      },
+    },
+    { new: true },
+  )
+    .select("_id")
+    .lean();
+
+  if (!user) {
+    throw new AppError("Vendor not found", 404, ERRORS.NOT_FOUND);
   }
 
   createNotification({

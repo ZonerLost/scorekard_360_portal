@@ -13,7 +13,9 @@
     "seed:service-providers": "node scripts/seed-service-providers.js",
     "seed:content": "node scripts/seed-content.js",
     "seed:dashboard": "node scripts/seed-dashboard.js",
-    "seed:programs": "node scripts/seed-programs.js"
+    "seed:programs": "node scripts/seed-programs.js",
+    "seed:sponsored-programs": "node scripts/seed-sponsored-programs.js",
+    "seed:vendor-notifications": "node scripts/seed-vendor-notifications.js"
   },
   "keywords": [],
   "author": "",

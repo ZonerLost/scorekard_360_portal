@@ -79,7 +79,7 @@ function parseUsersQuery(req: Request): AdminUsersQuery {
     ? (statusRaw as AdminUsersQuery["status"])
     : undefined;
 
-  const document = (["approved", "rejected", "pending"] as const).includes(
+  const document = (["approved", "rejected", "pending", "none"] as const).includes(
     documentRaw as AdminUsersQuery["document"],
   )
     ? (documentRaw as AdminUsersQuery["document"])
@@ -110,7 +110,7 @@ function parseProgramOwnersQuery(req: Request): AdminProgramOwnersQuery {
     ? (statusRaw as AdminProgramOwnersQuery["status"])
     : undefined;
 
-  const document = (["approved", "rejected", "pending"] as const).includes(
+  const document = (["approved", "rejected", "pending", "none"] as const).includes(
     documentRaw as AdminProgramOwnersQuery["document"],
   )
     ? (documentRaw as AdminProgramOwnersQuery["document"])
@@ -140,7 +140,7 @@ function parseCoachesQuery(req: Request): AdminCoachesQuery {
     ? (statusRaw as AdminCoachesQuery["status"])
     : undefined;
 
-  const document = (["approved", "rejected", "pending"] as const).includes(
+  const document = (["approved", "rejected", "pending", "none"] as const).includes(
     documentRaw as AdminCoachesQuery["document"],
   )
     ? (documentRaw as AdminCoachesQuery["document"])
@@ -198,6 +198,10 @@ function parseDocumentsVerifyTab(
     return "coach";
   }
 
+  if (normalized === "vendor") {
+    return "vendor";
+  }
+
   return "users";
 }
 
@@ -207,7 +211,7 @@ function parseDocumentsVerifyQuery(req: Request): AdminDocumentsVerifyQuery {
     .toLowerCase();
   const q = String(req.query.q || "").trim();
 
-  const status = (["approved", "rejected", "pending"] as const).includes(
+  const status = (["approved", "rejected", "pending", "none"] as const).includes(
     statusRaw as AdminDocumentsVerifyQuery["status"],
   )
     ? (statusRaw as AdminDocumentsVerifyQuery["status"])
@@ -454,6 +458,16 @@ export async function verifyCoach(req: Request, res: Response) {
     notes,
   );
   return sendSuccess(res, data, "Coach verification updated");
+}
+
+export async function verifyVendor(req: Request, res: Response) {
+  const { status, notes } = req.body;
+  const data = await adminService.verifyVendor(
+    String(req.params.id),
+    status,
+    notes,
+  );
+  return sendSuccess(res, data, "Vendor verification updated");
 }
 
 export async function moderationQueue(req: Request, res: Response) {

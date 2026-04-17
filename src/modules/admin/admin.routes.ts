@@ -4,6 +4,7 @@ import { requireRole } from "../../middlewares/rbac.middleware";
 import * as c from "./admin.controller";
 import sponsorsAdminRoutes from "../sponsors/sponsors.routes";
 import contentAdminRoutes from "../content/content.routes";
+import { adminCampaignsRoutes } from "../campaigns";
 
 const router = Router();
 
@@ -11,6 +12,7 @@ router.post("/bootstrap", c.bootstrap);
 
 router.use("/sponsors", sponsorsAdminRoutes);
 router.use("/content", contentAdminRoutes);
+router.use("/campaigns", adminCampaignsRoutes);
 
 router.get("/dashboard", requireAuth, requireRole("admin"), c.getDashboard);
 router.get("/users", requireAuth, requireRole("admin"), c.listUsers);
@@ -160,6 +162,13 @@ router.patch(
   requireAuth,
   requireRole("admin"),
   c.verifyCoach,
+);
+
+router.patch(
+  "/verify/vendor/:id",
+  requireAuth,
+  requireRole("admin"),
+  c.verifyVendor,
 );
 
 router.get(

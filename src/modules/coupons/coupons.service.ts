@@ -21,18 +21,17 @@ import type {
 } from "./coupons.types";
 
 async function getVendorIdentity(ownerId: string) {
-  const vendor = await UserModel.findById(ownerId)
-    .select("displayName vendor.businessName role")
-    .lean();
-
-  if (!vendor || vendor.role !== "vendor") {
-    throw new AppError("Vendor not found", 404, ERRORS.NOT_FOUND);
-  }
+  const vendor = (await UserModel.findById(ownerId)
+    .select("displayName vendor.businessName")
+    .lean()) as {
+    displayName?: string | null;
+    vendor?: { businessName?: string | null };
+  } | null;
 
   return {
     sponsorName:
-      String(vendor.displayName || "").trim() ||
-      String(vendor.vendor?.businessName || "").trim() ||
+      String(vendor?.displayName || "").trim() ||
+      String(vendor?.vendor?.businessName || "").trim() ||
       "this sponsor",
   };
 }
