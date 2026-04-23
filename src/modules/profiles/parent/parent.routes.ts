@@ -37,6 +37,26 @@ router.get(
   c.searchAthletes,
 );
 
+// Athlete-originated link requests
+router.get(
+  "/link-requests",
+  requireAuth,
+  requireRole("parent"),
+  c.listLinkRequests,
+);
+router.post(
+  "/link-requests/:athleteId/accept",
+  requireAuth,
+  requireRole("parent"),
+  c.acceptLinkRequest,
+);
+router.post(
+  "/link-requests/:athleteId/reject",
+  requireAuth,
+  requireRole("parent"),
+  c.rejectLinkRequest,
+);
+
 // Parent actions on linked athlete profile menu
 router.patch(
   "/athletes/:athleteId/profile",

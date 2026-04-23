@@ -19,3 +19,9 @@ export const athleteRejectParentSchema = z.object({
     parentId: z.string().trim().min(1),
   }),
 });
+
+export const athleteLinkParentRequestSchema = z.object({
+  body: z.object({
+    parentId: z.string().trim().min(1),
+  }),
+});

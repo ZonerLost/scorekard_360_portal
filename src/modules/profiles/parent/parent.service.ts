@@ -3,6 +3,7 @@ import { AthleteUserModel, ParentUserModel } from "../../users/user.model";
 import { ProgramFollowModel } from "../../programs/programFollow.model";
 import { resolveMediaField } from "../profiles.utils";
 import { parseDobAndValidate13Plus } from "../../onboarding/onboarding.utils";
+import { createNotification } from "../../notifications/notifications.service";
 
 function asId(x: any) {
   return String(x);
@@ -184,6 +185,106 @@ export async function removeLinkedAthlete(parentId: string, athleteId: string) {
   await athlete.save();
 
   return { removed: true };
+}
+
+export async function listPendingAthleteRequests(parentId: string) {
+  const parent = (await ParentUserModel.findById(parentId).lean()) as any;
+  if (!parent) throw new AppError("Parent not found", 404, "NOT_FOUND");
+
+  const pending = (parent.parent?.athleteRequests || []).filter(
+    (r: any) => r.status === "requested",
+  );
+  if (!pending.length) return { items: [] };
+
+  const ids = pending.map((r: any) => r.athleteId);
+  const athletes = (await AthleteUserModel.find({ _id: { $in: ids } })
+    .select({ email: 1, displayName: 1, athlete: 1 })
+    .lean()) as any[];
+
+  const athleteMap = new Map(
+    athletes.map((a) => [asId(a._id), a]),
+  );
+
+  const items = await Promise.all(
+    pending.map(async (r: any) => {
+      const a = athleteMap.get(asId(r.athleteId));
+      return {
+        athleteId: asId(r.athleteId),
+        displayName: a?.displayName ?? a?.athlete?.fullName ?? null,
+        photo: await resolveMediaField(a?.athlete?.photoUrl),
+        status: r.status,
+        createdAt: r.createdAt ?? null,
+      };
+    }),
+  );
+
+  return { items };
+}
+
+export async function acceptAthleteRequest(parentId: string, athleteId: string) {
+  const parent = await getParentDoc(parentId);
+  const athlete = await getAthleteDoc(athleteId);
+
+  const reqP = (parent as any).parent?.athleteRequests?.find(
+    (r: any) => asId(r.athleteId) === athleteId && r.status === "requested",
+  );
+  if (!reqP) throw new AppError("Request not found", 404, "NOT_FOUND");
+
+  reqP.status = "accepted";
+
+  const reqA = athlete.athlete?.parentRequests?.find(
+    (r: any) => asId(r.parentId) === parentId,
+  );
+  if (reqA) reqA.status = "accepted";
+
+  athlete.athlete = athlete.athlete || {};
+  athlete.athlete.linkedParent = parent._id;
+
+  (parent as any).parent = (parent as any).parent || {};
+  (parent as any).parent.linkedAthletes =
+    (parent as any).parent.linkedAthletes || [];
+  const alreadyLinked = (parent as any).parent.linkedAthletes.some(
+    (id: any) => asId(id) === athleteId,
+  );
+  if (!alreadyLinked) {
+    (parent as any).parent.linkedAthletes.push(athlete._id);
+  }
+
+  await (parent as any).save();
+  await athlete.save();
+
+  createNotification({
+    userId: athleteId,
+    type: "link_accepted",
+    title: "Link Request Accepted",
+    message: "Your parent link request has been accepted.",
+    entityType: "user",
+    entityId: parentId,
+  }).catch(() => {});
+
+  return { linked: true, parentId, athleteId };
+}
+
+export async function rejectAthleteRequest(parentId: string, athleteId: string) {
+  const parent = await getParentDoc(parentId);
+  const athlete = await getAthleteDoc(athleteId);
+
+  const reqP = (parent as any).parent?.athleteRequests?.find(
+    (r: any) => asId(r.athleteId) === athleteId && r.status === "requested",
+  );
+  if (!reqP) throw new AppError("Request not found", 404, "NOT_FOUND");
+
+  reqP.status = "rejected";
+
+  const reqA = athlete.athlete?.parentRequests?.find(
+    (r: any) => asId(r.parentId) === parentId,
+  );
+  if (reqA) reqA.status = "rejected";
+
+  await (parent as any).save();
+  await athlete.save();
+
+  return { rejected: true };
 }
 
 // Parent edits linked athlete profile (menu: Edit profile)

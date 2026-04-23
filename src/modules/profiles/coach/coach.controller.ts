@@ -23,6 +23,16 @@ export async function updateAbout(req: Request, res: Response, next: NextFunctio
   }
 }
 
+export async function myPrograms(req: Request, res: Response, next: NextFunction) {
+  try {
+    const user = getAuthenticatedUser(req);
+    const data = await svc.listMyPrograms(user.id);
+    return sendSuccess(res, data, "Coach programs fetched");
+  } catch (e) {
+    next(e);
+  }
+}
+
 export async function updateSports(req: Request, res: Response, next: NextFunction) {
   try {
     const user = getAuthenticatedUser(req);

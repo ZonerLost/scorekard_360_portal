@@ -35,6 +35,13 @@ export async function removeParent(req: Request, res: Response) {
   return sendSuccess(res, data, "Parent removed");
 }
 
+export async function requestLinkParent(req: Request, res: Response) {
+  const user = getAuthenticatedUser(req);
+  const { parentId } = (req as any).validated.body;
+  const data = await svc.requestLinkParent(user.id, parentId);
+  return sendSuccess(res, data, "Link request sent to parent");
+}
+
 export async function following(req: Request, res: Response) {
   const user = getAuthenticatedUser(req);
   const page = Number(req.query.page || 1);

@@ -98,6 +98,47 @@
 
 /**
  * @openapi
+ * /profiles/athlete/link-parent/request:
+ *   post:
+ *     tags: [Profiles]
+ *     summary: Send link request to a parent
+ *     description: Athlete initiates a link request to a parent account. The parent receives an in-app notification and can accept or reject via their profile endpoints.
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [parentId]
+ *             properties:
+ *               parentId:
+ *                 type: string
+ *                 description: ID of the parent to link with
+ *     responses:
+ *       200:
+ *         description: Link request sent
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiSuccess"
+ *       404:
+ *         description: Parent not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
+ *       409:
+ *         description: Already linked to a parent
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
+ */
+
+/**
+ * @openapi
  * /profiles/athlete/following:
  *   get:
  *     tags: [Profiles]

@@ -36,6 +36,14 @@ router.delete(
   c.removeParent,
 );
 
+router.post(
+  "/link-parent/request",
+  requireAuth,
+  requireRole("athlete"),
+  validate(v.athleteLinkParentRequestSchema),
+  c.requestLinkParent,
+);
+
 router.get("/following", requireAuth, requireRole("athlete"), c.following);
 router.post(
   "/following/:programId",

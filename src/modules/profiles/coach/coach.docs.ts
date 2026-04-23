@@ -78,6 +78,25 @@
  *       422:
  *         $ref: "#/components/responses/UnprocessableEntity"
  *
+ * /profiles/coach/my-programs:
+ *   get:
+ *     tags: [Profiles]
+ *     summary: List programs where coach is head coach
+ *     description: Returns all programs where the authenticated coach is assigned as headCoach, matched by userId or email. A coach can be headCoach on multiple programs.
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: List of programs
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiSuccess"
+ *       401:
+ *         $ref: "#/components/responses/Unauthorized"
+ *       403:
+ *         $ref: "#/components/responses/Forbidden"
+ *
  * /profiles/coach/sports:
  *   patch:
  *     tags: [Profiles]

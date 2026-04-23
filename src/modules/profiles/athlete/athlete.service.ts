@@ -9,6 +9,7 @@ import { ProgramFollowModel } from "../../programs/programFollow.model";
 import { resolveMediaField } from "../profiles.utils";
 import { parseDobAndValidate13Plus } from "../../onboarding/onboarding.utils";
 import type { AthletePrivacyDTO } from "../../onboarding/onboarding.types";
+import { createNotification } from "../../notifications/notifications.service";
 
 function asId(x: any) {
   return String(x);
@@ -177,6 +178,63 @@ export async function removeLinkedParent(athleteId: string) {
   await (parent as any).save();
 
   return { removed: true };
+}
+
+export async function requestLinkParent(athleteId: string, parentId: string) {
+  const athlete = await getAthleteDoc(athleteId);
+  const parent = await ParentUserModel.findById(parentId);
+  if (!parent || (parent as any).role !== "parent") {
+    throw new AppError("Parent not found", 404, "NOT_FOUND");
+  }
+
+  // Already linked to a parent
+  if (athlete.athlete?.linkedParent) {
+    throw new AppError("Already linked to a parent", 409);
+  }
+
+  athlete.athlete = athlete.athlete || {};
+  athlete.athlete.parentRequests = athlete.athlete.parentRequests || [];
+  (parent as any).parent = (parent as any).parent || {};
+  (parent as any).parent.athleteRequests =
+    (parent as any).parent.athleteRequests || [];
+
+  // Skip if duplicate pending request
+  const existingA = athlete.athlete.parentRequests.find(
+    (r: any) => asId(r.parentId) === parentId && r.status === "requested",
+  );
+  if (existingA) return { requested: true, parentId };
+
+  athlete.athlete.parentRequests.push({
+    parentId: new mongoose.Types.ObjectId(parentId),
+    status: "requested",
+    createdAt: new Date(),
+  });
+
+  const existingP = (parent as any).parent.athleteRequests.find(
+    (r: any) => asId(r.athleteId) === asId(athlete._id) && r.status === "requested",
+  );
+  if (!existingP) {
+    (parent as any).parent.athleteRequests.push({
+      athleteId: athlete._id,
+      status: "requested",
+      createdAt: new Date(),
+    });
+  }
+
+  await athlete.save();
+  await (parent as any).save();
+
+  // Notify parent
+  createNotification({
+    userId: parentId,
+    type: "link_request",
+    title: "Athlete Link Request",
+    message: "An athlete has requested to link with your parent account.",
+    entityType: "user",
+    entityId: asId(athlete._id),
+  }).catch(() => {});
+
+  return { requested: true, parentId };
 }
 
 export async function listFollowingPrograms(

@@ -78,6 +78,83 @@
 
 /**
  * @openapi
+ * /profiles/parent/link-requests:
+ *   get:
+ *     tags: [Profiles]
+ *     summary: List pending athlete link requests
+ *     description: Returns athlete-originated link requests with status "requested" that the parent can accept or reject.
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Pending link requests
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiSuccess"
+ */
+
+/**
+ * @openapi
+ * /profiles/parent/link-requests/{athleteId}/accept:
+ *   post:
+ *     tags: [Profiles]
+ *     summary: Accept an athlete link request
+ *     description: Parent accepts a pending athlete link request. Sets athlete.linkedParent and adds athlete to parent.linkedAthletes. Sends notification to athlete.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: athleteId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Link accepted
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiSuccess"
+ *       404:
+ *         description: Request not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
+ */
+
+/**
+ * @openapi
+ * /profiles/parent/link-requests/{athleteId}/reject:
+ *   post:
+ *     tags: [Profiles]
+ *     summary: Reject an athlete link request
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: athleteId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Link rejected
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiSuccess"
+ *       404:
+ *         description: Request not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
+ */
+
+/**
+ * @openapi
  * /profiles/parent/athletes/search:
  *   get:
  *     tags: [Profiles]

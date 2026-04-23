@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import { AppError } from "../../../middlewares/error.middleware";
 import { CoachUserModel } from "../../users/user.model";
 import {
@@ -9,6 +10,7 @@ import { deleteObject } from "../../../shared/utils/s3";
 import { env } from "../../../config/env";
 import { logger } from "../../../config/logger";
 import type { CoachAboutDTO, CoachSportsDTO } from "./coach.types";
+import Program from "../../programs/program.model";
 
 type CoachDoc = {
   _id: any;
@@ -150,4 +152,65 @@ export async function updateCoachSports(userId: string, dto: CoachSportsDTO) {
   doc.coach = coach;
   await doc.save();
   return formatProfile(doc);
+}
+
+export async function listMyPrograms(userId: string) {
+  const coach = await getCoachById(userId);
+
+  const clauses: any[] = [
+    { "headCoach.userId": new mongoose.Types.ObjectId(userId) },
+  ];
+  if (coach.email) {
+    const escaped = coach.email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    clauses.push({ "headCoach.email": new RegExp(`^${escaped}$`, "i") });
+  }
+
+  const programs = await Program.find({ $or: clauses })
+    .sort({ updatedAt: -1 })
+    .select({
+      name: 1,
+      type: 1,
+      programType: 1,
+      sports: 1,
+      sport: 1,
+      ageGroups: 1,
+      status: 1,
+      city: 1,
+      state: 1,
+      addressLine: 1,
+      coverKey: 1,
+      heroImageKey: 1,
+      ratingAgg: 1,
+      ratingAvg: 1,
+    })
+    .lean();
+
+  const items = await Promise.all(
+    programs.map(async (p: any) => {
+      const coverKey =
+        String(p.coverKey || p.heroImageKey || "").trim() || null;
+      const coverUrl = coverKey ? await resolveMediaUrl(coverKey) : "";
+      const sports =
+        Array.isArray(p.sports) && p.sports.length
+          ? p.sports
+          : p.sport
+            ? [p.sport]
+            : [];
+
+      return {
+        id: String(p._id),
+        name: p.name || "",
+        type: p.type || p.programType || "",
+        sports,
+        ageGroups: p.ageGroups || [],
+        status: p.status || "draft",
+        city: p.city || "",
+        state: p.state || "",
+        cover: { key: coverKey, url: coverUrl },
+        rating: Number(p.ratingAgg?.overallAvg ?? p.ratingAvg ?? 0),
+      };
+    }),
+  );
+
+  return { items };
 }

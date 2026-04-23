@@ -8,6 +8,9 @@ const router = Router();
 // GET /profiles/coach/me
 router.get("/me", requireAuth, requireRole("coach"), c.coachMe);
 
+// GET /profiles/coach/my-programs — list programs where coach is headCoach
+router.get("/my-programs", requireAuth, requireRole("coach"), c.myPrograms);
+
 // PATCH /profiles/coach/about — update name, bio, photo, gender, location
 router.patch("/about", requireAuth, requireRole("coach"), c.updateAbout);
 

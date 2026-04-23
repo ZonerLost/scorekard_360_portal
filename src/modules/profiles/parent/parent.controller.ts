@@ -52,6 +52,26 @@ export async function updateLinkedAthletePrivacy(req: Request, res: Response) {
   return sendSuccess(res, data, "Privacy updated");
 }
 
+export async function listLinkRequests(req: Request, res: Response) {
+  const user = getAuthenticatedUser(req);
+  const data = await svc.listPendingAthleteRequests(user.id);
+  return sendSuccess(res, data, "Link requests fetched");
+}
+
+export async function acceptLinkRequest(req: Request, res: Response) {
+  const user = getAuthenticatedUser(req);
+  const athleteId = String(req.params.athleteId || "");
+  const data = await svc.acceptAthleteRequest(user.id, athleteId);
+  return sendSuccess(res, data, "Athlete link request accepted");
+}
+
+export async function rejectLinkRequest(req: Request, res: Response) {
+  const user = getAuthenticatedUser(req);
+  const athleteId = String(req.params.athleteId || "");
+  const data = await svc.rejectAthleteRequest(user.id, athleteId);
+  return sendSuccess(res, data, "Athlete link request rejected");
+}
+
 export async function following(req: Request, res: Response) {
   const user = getAuthenticatedUser(req);
   const page = Number(req.query.page || 1);
