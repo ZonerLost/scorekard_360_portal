@@ -151,6 +151,9 @@ const programSchema = new Schema(
     coverKey: { type: String, default: null },
     mediaKeys: { type: [String], default: [] },
 
+    // Separate thumbnail key (card image, may differ from full cover).
+    thumbnailKey: { type: String, default: null },
+
     // Backward-compatible aliases.
     heroImageKey: { type: String, default: null },
 

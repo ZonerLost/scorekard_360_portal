@@ -36,6 +36,7 @@ type ProgramDocLike = {
   ratingCount?: number;
   followersCount?: number;
   coverKey?: string | null;
+  thumbnailKey?: string | null;
   heroImageKey?: string | null;
   phone?: string;
   email?: string;
@@ -82,20 +83,26 @@ function normalizeCoverKey(dto: {
   coverKey?: string | null;
   heroImageKey?: string | null;
   coverImageKey?: string | null;
-  thumbnailKey?: string | null;
 }) {
-  // Priority: coverKey → heroImageKey → coverImageKey → thumbnailKey
-  const candidates = [
-    dto.coverKey,
-    dto.heroImageKey,
-    dto.coverImageKey,
-    dto.thumbnailKey,
-  ];
+  // Priority: coverKey → heroImageKey → coverImageKey (thumbnailKey is NOT a cover fallback)
+  const candidates = [dto.coverKey, dto.heroImageKey, dto.coverImageKey];
   for (const candidate of candidates) {
     const v = String(candidate ?? "").trim();
     if (v) return v;
   }
   return null;
+}
+
+function normalizeThumbnailKey(dto: {
+  thumbnailKey?: string | null;
+  coverKey?: string | null;
+  heroImageKey?: string | null;
+  coverImageKey?: string | null;
+}): string | null {
+  // Use an explicit thumbnailKey when provided; otherwise fall back to the cover key.
+  const explicit = String(dto.thumbnailKey ?? "").trim();
+  if (explicit) return explicit;
+  return normalizeCoverKey(dto);
 }
 
 function normalizePostcode(dto: { postcode?: string; postalCode?: string }) {
@@ -131,8 +138,15 @@ async function mapProgramCard(program: ProgramDocLike) {
   ]);
   const coverKey =
     String(program.coverKey || program.heroImageKey || "").trim() || null;
+  const thumbnailKey =
+    String(program.thumbnailKey || coverKey || "").trim() || null;
   const ratingAgg = normalizeRatingAgg(program);
+
   const coverUrl = await resolveMediaUrl(coverKey);
+  const thumbnailUrl =
+    thumbnailKey && thumbnailKey !== coverKey
+      ? await resolveMediaUrl(thumbnailKey)
+      : coverUrl;
 
   return {
     id: String(program._id),
@@ -153,8 +167,9 @@ async function mapProgramCard(program: ProgramDocLike) {
     ratingAgg,
     followersCount: program.followersCount || 0,
     cover: { key: coverKey, url: coverUrl },
-    thumbnailUrl: coverUrl,
     coverImageUrl: coverUrl,
+    thumbnail: { key: thumbnailKey, url: thumbnailUrl },
+    thumbnailUrl,
   };
 }
 
@@ -242,6 +257,7 @@ export async function createProgram(ownerId: string, dto: CreateProgramDTO) {
   const type = normalizeProgramType(dto);
   const sports = normalizeSports(dto);
   const coverKey = normalizeCoverKey(dto);
+  const thumbnailKey = normalizeThumbnailKey(dto);
   const postcode = normalizePostcode(dto);
   const email = normalizeEmail(dto);
 
@@ -269,6 +285,7 @@ export async function createProgram(ownerId: string, dto: CreateProgramDTO) {
 
     coverKey,
     heroImageKey: coverKey,
+    thumbnailKey,
     mediaKeys: dto.mediaKeys || [],
 
     about: dto.about || "",
@@ -355,12 +372,14 @@ export async function updateProgram(
   if (
     dto.coverKey !== undefined ||
     dto.heroImageKey !== undefined ||
-    dto.coverImageKey !== undefined ||
-    dto.thumbnailKey !== undefined
+    dto.coverImageKey !== undefined
   ) {
     const coverKey = normalizeCoverKey(dto);
     program.coverKey = coverKey;
     program.heroImageKey = coverKey;
+  }
+  if (dto.thumbnailKey !== undefined) {
+    program.thumbnailKey = String(dto.thumbnailKey ?? "").trim() || null;
   }
   if (dto.mediaKeys !== undefined) program.mediaKeys = dto.mediaKeys || [];
 
@@ -421,10 +440,16 @@ export async function getProgramPublic(programId: string) {
   const sports = dedupeStrings([...(program.sports || []), program.sport]);
   const coverKey =
     String(program.coverKey || program.heroImageKey || "").trim() || null;
+  const thumbnailKey =
+    String(program.thumbnailKey || coverKey || "").trim() || null;
   const email = String(program.email || program.supportEmail || "").trim();
   const ratingAgg = normalizeRatingAgg(program);
 
   const coverUrl = await resolveMediaUrl(coverKey);
+  const thumbnailUrl =
+    thumbnailKey && thumbnailKey !== coverKey
+      ? await resolveMediaUrl(thumbnailKey)
+      : coverUrl;
 
   const coachPhotoUrl = program.headCoach
     ? await resolveMediaUrl(program.headCoach.photoKey)
@@ -483,8 +508,9 @@ export async function getProgramPublic(programId: string) {
     followersCount: program.followersCount || 0,
 
     cover: { key: coverKey, url: coverUrl },
-    thumbnailUrl: coverUrl,
     coverImageUrl: coverUrl,
+    thumbnail: { key: thumbnailKey, url: thumbnailUrl },
+    thumbnailUrl,
 
     mediaKeys: program.mediaKeys || [],
 

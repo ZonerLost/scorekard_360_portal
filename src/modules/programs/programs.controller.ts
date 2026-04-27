@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import mongoose from "mongoose";
 import * as svc from "./programs.service";
+import * as watchlistSvc from "../watchlist/watchlist.service";
 import { sendSuccess } from "../../shared/utils/apiResponse";
 import { getAuthenticatedUser } from "../../middlewares/auth.middleware";
 import { resolveMediaUrl } from "../../shared/utils/mediaUrl";
@@ -59,7 +60,15 @@ export async function create(req: Request, res: Response, next: NextFunction) {
 
     const coverKey =
       String(doc.coverKey || doc.heroImageKey || "").trim() || null;
-    const resolvedUrl = await resolveMediaUrl(coverKey);
+    const thumbnailKey =
+      String(doc.thumbnailKey || coverKey || "").trim() || null;
+
+    const coverUrl = await resolveMediaUrl(coverKey);
+    const thumbnailUrl =
+      thumbnailKey && thumbnailKey !== coverKey
+        ? await resolveMediaUrl(thumbnailKey)
+        : coverUrl;
+
     return sendSuccess(
       res,
       {
@@ -74,11 +83,12 @@ export async function create(req: Request, res: Response, next: NextFunction) {
         city: doc.city || "",
         state: doc.state || "",
         coverKey,
-        thumbnailUrl: resolvedUrl,
-        coverImageUrl: resolvedUrl,
-        bannerUrl: resolvedUrl,
-        cover: { key: coverKey, url: resolvedUrl },
-        thumbnail: { key: coverKey, url: resolvedUrl },
+        thumbnailKey,
+        thumbnailUrl,
+        coverImageUrl: coverUrl,
+        bannerUrl: coverUrl,
+        cover: { key: coverKey, url: coverUrl },
+        thumbnail: { key: thumbnailKey, url: thumbnailUrl },
         createdAt: doc.createdAt,
       },
       "Program created",
@@ -154,8 +164,14 @@ export async function getPublic(
 ) {
   try {
     assertObjectId(req.params.id);
-    const data = await svc.getProgramPublic(String(req.params.id));
-    return sendSuccess(res, data);
+    const programId = String(req.params.id);
+    const data = await svc.getProgramPublic(programId);
+
+    const isFollowing = req.user
+      ? await watchlistSvc.isFollowingProgram(req.user.id, programId)
+      : false;
+
+    return sendSuccess(res, { ...data, isFollowing });
   } catch (e) {
     next(e);
   }
@@ -201,7 +217,14 @@ export async function recordView(
 export async function follow(req: Request, res: Response, next: NextFunction) {
   try {
     assertObjectId(req.params.id);
-    const data = await svc.followProgram(String(req.params.id));
+    const user = getAuthenticatedUser(req);
+    const programId = String(req.params.id);
+
+    const [data] = await Promise.all([
+      svc.followProgram(programId),
+      watchlistSvc.followProgram(user.id, programId),
+    ]);
+
     return sendSuccess(res, data, "Followed");
   } catch (e) {
     next(e);
@@ -215,8 +238,29 @@ export async function unfollow(
 ) {
   try {
     assertObjectId(req.params.id);
-    const data = await svc.unfollowProgram(String(req.params.id));
+    const user = getAuthenticatedUser(req);
+    const programId = String(req.params.id);
+
+    const [data] = await Promise.all([
+      svc.unfollowProgram(programId),
+      watchlistSvc.unfollowProgram(user.id, programId),
+    ]);
+
     return sendSuccess(res, data, "Unfollowed");
+  } catch (e) {
+    next(e);
+  }
+}
+
+export async function listFollowing(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const user = getAuthenticatedUser(req);
+    const data = await watchlistSvc.listFollowing(user.id, req.query);
+    return sendSuccess(res, data);
   } catch (e) {
     next(e);
   }

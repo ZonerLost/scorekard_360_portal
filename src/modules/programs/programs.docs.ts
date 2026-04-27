@@ -149,6 +149,95 @@
 
 /**
  * @openapi
+ * /programs/following:
+ *   get:
+ *     tags: [Programs]
+ *     summary: List programs followed by the authenticated user
+ *     description: >
+ *       Returns all programs the current user has followed via
+ *       `POST /programs/{id}/follow`. Use this on app load / login to restore
+ *       the follow state for every program card. Backed by the same Watchlist
+ *       collection as `GET /watchlist/following` — either endpoint returns
+ *       identical data.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           default: 1
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           default: 10
+ *           maximum: 200
+ *     responses:
+ *       200:
+ *         description: Success
+ *         content:
+ *           application/json:
+ *             schema:
+ *               allOf:
+ *                 - $ref: "#/components/schemas/ApiSuccess"
+ *                 - type: object
+ *                   properties:
+ *                     data:
+ *                       type: object
+ *                       properties:
+ *                         page:
+ *                           type: integer
+ *                         limit:
+ *                           type: integer
+ *                         total:
+ *                           type: integer
+ *                         items:
+ *                           type: array
+ *                           items:
+ *                             type: object
+ *                             properties:
+ *                               id:
+ *                                 type: string
+ *                               name:
+ *                                 type: string
+ *                               kind:
+ *                                 type: string
+ *                                 enum: [follow]
+ *                               targetType:
+ *                                 type: string
+ *                                 enum: [program]
+ *                               sportLabel:
+ *                                 type: string
+ *                               typeLabel:
+ *                                 type: string
+ *                               city:
+ *                                 type: string
+ *                               state:
+ *                                 type: string
+ *                               ratingAvg:
+ *                                 type: number
+ *                               ratingCount:
+ *                                 type: integer
+ *                               cover:
+ *                                 type: object
+ *                                 properties:
+ *                                   key:
+ *                                     type: string
+ *                                     nullable: true
+ *                                   url:
+ *                                     type: string
+ *                                     nullable: true
+ *       401:
+ *         description: Unauthorized
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
+ */
+
+/**
+ * @openapi
  * /programs/my:
  *   get:
  *     tags: [Programs]
@@ -251,6 +340,12 @@
  *   get:
  *     tags: [Programs]
  *     summary: Get public program detail
+ *     description: >
+ *       Public endpoint — no auth required. Optionally include a Bearer token to
+ *       receive the `isFollowing` field, which reflects the authenticated user's
+ *       current follow state for this program. Use this to restore the Follow /
+ *       Unfollow button state after a page refresh or app restart without
+ *       fetching the full following list.
  *     security: []
  *     parameters:
  *       - in: path
@@ -264,7 +359,57 @@
  *         content:
  *           application/json:
  *             schema:
- *               $ref: "#/components/schemas/ApiSuccess"
+ *               allOf:
+ *                 - $ref: "#/components/schemas/ApiSuccess"
+ *                 - type: object
+ *                   properties:
+ *                     data:
+ *                       type: object
+ *                       properties:
+ *                         id:
+ *                           type: string
+ *                         name:
+ *                           type: string
+ *                         isFollowing:
+ *                           type: boolean
+ *                           description: >
+ *                             True when the token user currently follows this
+ *                             program. Always false when no token is sent.
+ *                         coverKey:
+ *                           type: string
+ *                           nullable: true
+ *                           description: S3 key for the hero/cover image
+ *                         coverImageUrl:
+ *                           type: string
+ *                           description: Resolved URL for the cover image
+ *                         cover:
+ *                           type: object
+ *                           properties:
+ *                             key:
+ *                               type: string
+ *                               nullable: true
+ *                             url:
+ *                               type: string
+ *                         thumbnailKey:
+ *                           type: string
+ *                           nullable: true
+ *                           description: S3 key for the card thumbnail (may differ from cover)
+ *                         thumbnailUrl:
+ *                           type: string
+ *                           description: Resolved URL for the thumbnail
+ *                         thumbnail:
+ *                           type: object
+ *                           properties:
+ *                             key:
+ *                               type: string
+ *                               nullable: true
+ *                             url:
+ *                               type: string
+ *                         profileViews:
+ *                           type: integer
+ *                           description: Lifetime view count incremented by POST /programs/{id}/view
+ *                         followersCount:
+ *                           type: integer
  *       404:
  *         description: Not found
  *         content:
@@ -279,6 +424,13 @@
  *   post:
  *     tags: [Programs]
  *     summary: Create program
+ *     description: >
+ *       Upload images via `POST /uploads/presign` first, then include the
+ *       returned S3 keys here. `coverKey` (or its aliases `heroImageKey` /
+ *       `coverImageKey`) is the full-screen hero image. `thumbnailKey` is the
+ *       small card image shown in lists — it is stored independently and may
+ *       point to a different file. Both fields are returned in the response so
+ *       the UI can display them separately without a follow-up GET.
  *     security:
  *       - bearerAuth: []
  *     requestBody:
@@ -287,6 +439,7 @@
  *         application/json:
  *           schema:
  *             type: object
+ *             required: [name, lat, lng]
  *             properties:
  *               name:
  *                 type: string
@@ -294,13 +447,87 @@
  *                 type: number
  *               lng:
  *                 type: number
+ *               type:
+ *                 type: string
+ *                 enum: [club, team, league]
+ *               sports:
+ *                 type: array
+ *                 items:
+ *                   type: string
+ *               ageGroups:
+ *                 type: array
+ *                 items:
+ *                   type: string
+ *               coverKey:
+ *                 type: string
+ *                 description: S3 key for the hero/cover image
+ *               thumbnailKey:
+ *                 type: string
+ *                 description: >
+ *                   S3 key for the card thumbnail. When omitted the cover key
+ *                   is used as fallback so existing clients are unaffected.
+ *               heroImageKey:
+ *                 type: string
+ *                 description: Alias for coverKey (backward compatible)
+ *               coverImageKey:
+ *                 type: string
+ *                 description: Alias for coverKey (backward compatible)
+ *               about:
+ *                 type: string
+ *               city:
+ *                 type: string
+ *               state:
+ *                 type: string
+ *               addressLine:
+ *                 type: string
+ *               phone:
+ *                 type: string
+ *               email:
+ *                 type: string
+ *               status:
+ *                 type: string
+ *                 enum: [draft, published]
  *     responses:
- *       200:
- *         description: Success
+ *       201:
+ *         description: Program created
  *         content:
  *           application/json:
  *             schema:
- *               $ref: "#/components/schemas/ApiSuccess"
+ *               allOf:
+ *                 - $ref: "#/components/schemas/ApiSuccess"
+ *                 - type: object
+ *                   properties:
+ *                     data:
+ *                       type: object
+ *                       properties:
+ *                         id:
+ *                           type: string
+ *                         coverKey:
+ *                           type: string
+ *                           nullable: true
+ *                         coverImageUrl:
+ *                           type: string
+ *                         cover:
+ *                           type: object
+ *                           properties:
+ *                             key:
+ *                               type: string
+ *                               nullable: true
+ *                             url:
+ *                               type: string
+ *                         thumbnailKey:
+ *                           type: string
+ *                           nullable: true
+ *                         thumbnailUrl:
+ *                           type: string
+ *                         thumbnail:
+ *                           type: object
+ *                           properties:
+ *                             key:
+ *                               type: string
+ *                               nullable: true
+ *                             url:
+ *                               type: string
  *       401:
  *         description: Unauthorized
  *         content:
@@ -405,10 +632,60 @@
 
 /**
  * @openapi
+ * /programs/{id}/view:
+ *   post:
+ *     tags: [Programs]
+ *     summary: Record a profile view
+ *     description: >
+ *       Fire-and-forget — call once when a user opens the program profile
+ *       screen. No auth required. Atomically increments the `profileViews`
+ *       counter on the program document and returns the updated count.
+ *     security: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: View recorded
+ *         content:
+ *           application/json:
+ *             schema:
+ *               allOf:
+ *                 - $ref: "#/components/schemas/ApiSuccess"
+ *                 - type: object
+ *                   properties:
+ *                     data:
+ *                       type: object
+ *                       properties:
+ *                         id:
+ *                           type: string
+ *                         profileViews:
+ *                           type: integer
+ *       404:
+ *         description: Program not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
+ */
+
+/**
+ * @openapi
  * /programs/{id}/follow:
  *   post:
  *     tags: [Programs]
- *     summary: Follow program (legacy)
+ *     summary: Follow a program
+ *     description: >
+ *       Increments the program's `followersCount` and records the authenticated
+ *       user's follow in the Watchlist collection. The follow state can be
+ *       restored on the next app launch via `GET /programs/following` (returns
+ *       all followed programs) or by checking `isFollowing` on
+ *       `GET /programs/{id}` (per-program flag when a token is sent).
+ *       Calling this endpoint when already following is idempotent — the
+ *       Watchlist entry is not duplicated.
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -419,11 +696,21 @@
  *           type: string
  *     responses:
  *       200:
- *         description: Success
+ *         description: Followed
  *         content:
  *           application/json:
  *             schema:
- *               $ref: "#/components/schemas/ApiSuccess"
+ *               allOf:
+ *                 - $ref: "#/components/schemas/ApiSuccess"
+ *                 - type: object
+ *                   properties:
+ *                     data:
+ *                       type: object
+ *                       properties:
+ *                         id:
+ *                           type: string
+ *                         followersCount:
+ *                           type: integer
  *       401:
  *         description: Unauthorized
  *         content:
@@ -437,7 +724,11 @@
  * /programs/{id}/unfollow:
  *   post:
  *     tags: [Programs]
- *     summary: Unfollow program (legacy)
+ *     summary: Unfollow a program
+ *     description: >
+ *       Decrements the program's `followersCount` and removes the Watchlist
+ *       follow record. After this call, `GET /programs/{id}` will return
+ *       `isFollowing: false` for the current user.
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -448,11 +739,21 @@
  *           type: string
  *     responses:
  *       200:
- *         description: Success
+ *         description: Unfollowed
  *         content:
  *           application/json:
  *             schema:
- *               $ref: "#/components/schemas/ApiSuccess"
+ *               allOf:
+ *                 - $ref: "#/components/schemas/ApiSuccess"
+ *                 - type: object
+ *                   properties:
+ *                     data:
+ *                       type: object
+ *                       properties:
+ *                         id:
+ *                           type: string
+ *                         followersCount:
+ *                           type: integer
  *       401:
  *         description: Unauthorized
  *         content:

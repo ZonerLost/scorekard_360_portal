@@ -263,6 +263,26 @@ export async function listWatchlist(userId: string, q: any) {
   return listEntries(userId, q, "watchlist");
 }
 
+export async function isFollowingProgram(
+  userId: string,
+  programId: string,
+): Promise<boolean> {
+  if (!mongoose.isValidObjectId(userId) || !mongoose.isValidObjectId(programId)) {
+    return false;
+  }
+
+  const record = await Watchlist.findOne({
+    userId: new mongoose.Types.ObjectId(userId),
+    targetType: "program",
+    targetId: new mongoose.Types.ObjectId(programId),
+    kind: "follow",
+  })
+    .select("_id")
+    .lean();
+
+  return record !== null;
+}
+
 export async function listFollowing(userId: string, q: any) {
   const data = await listEntries(
     userId,

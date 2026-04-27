@@ -27,6 +27,12 @@
  *   patch:
  *     tags: [Onboarding]
  *     summary: Update parent basic profile details
+ *     description: >
+ *       `photoUrl` accepts either a bare S3 key (`avatars/users/{id}/file.jpg`)
+ *       **or** the full HTTPS URL returned by `POST /uploads/presign`
+ *       (`publicUrl` field). The backend normalises the value to a key before
+ *       storing, so the DB always holds only the key. The same behaviour applies
+ *       to `PATCH /onboarding/athlete/about`.
  *     security:
  *       - bearerAuth: []
  *     requestBody:
@@ -45,6 +51,11 @@
  *                 type: string
  *               photoUrl:
  *                 type: string
+ *                 description: >
+ *                   S3 key (e.g. `avatars/users/abc/photo.jpg`) **or** the full
+ *                   presigned / public HTTPS URL returned by the upload flow.
+ *                   Must be inside `avatars/users/{userId}/` — the backend
+ *                   rejects keys belonging to other users.
  *     responses:
  *       200:
  *         description: Success
@@ -52,8 +63,8 @@
  *           application/json:
  *             schema:
  *               $ref: "#/components/schemas/ApiSuccess"
- *       400:
- *         description: Validation error
+ *       422:
+ *         description: Validation error (invalid key path or wrong user folder)
  *         content:
  *           application/json:
  *             schema:

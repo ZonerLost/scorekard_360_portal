@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { requireAuth } from "../../middlewares/auth.middleware";
+import { attachUserIfPresent, requireAuth } from "../../middlewares/auth.middleware";
 import * as c from "./programs.controller";
 
 const router = Router();
@@ -14,6 +14,8 @@ router.get("/nearby", c.nearby);
 
 router.get("/my", requireAuth, c.listMy); // owner's programs (must be before /:id)
 
+router.get("/following", requireAuth, c.listFollowing); // user's followed programs (must be before /:id)
+
 router.get("/", c.search); // GET /programs — alias for /programs/search
 
 // Coach invite routes — static path must come before /:id
@@ -21,7 +23,7 @@ router.get("/coaches/invites/me", requireAuth, c.listMyCoachInvites);
 router.post("/coaches/invites/:inviteId/accept", requireAuth, c.acceptCoachInvite);
 router.post("/coaches/invites/:inviteId/decline", requireAuth, c.declineCoachInvite);
 
-router.get("/:id", c.getPublic);
+router.get("/:id", attachUserIfPresent, c.getPublic);
 
 router.post("/", requireAuth, c.create);
 
