@@ -4,6 +4,7 @@ import { logger } from "../../config/logger";
 import { AppError } from "../../middlewares/error.middleware";
 import {
   belongsToUserKeyPrefix,
+  coerceToS3Key,
   isS3Key,
   resolveMediaUrl,
 } from "../../shared/utils/media";
@@ -243,7 +244,7 @@ async function applyAboutUpdate(params: {
 }) {
   if (params.payload.photoUrl !== undefined) {
     const nextPhotoKey = requireOwnedS3Key(
-      params.payload.photoUrl,
+      coerceToS3Key(params.payload.photoUrl),
       "photoUrl",
       params.userId,
       "avatars",
@@ -288,7 +289,7 @@ async function applyDocumentSubmission(params: {
   step: number;
 }) {
   const nextDocumentKey = requireOwnedS3Key(
-    params.documentUrl,
+    coerceToS3Key(params.documentUrl),
     "documentUrl",
     params.userId,
     "documents",

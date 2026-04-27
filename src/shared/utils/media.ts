@@ -1,6 +1,25 @@
 ﻿import { env } from "../../config/env";
 import { buildPublicUrl, presignGetObject } from "./s3";
 
+/**
+ * Accepts either a bare S3 key ("avatars/users/abc/file.jpg") or a full
+ * HTTPS URL and always returns the key portion.  Returns the original value
+ * unchanged when it is already a key, so `isS3Key` can validate it next.
+ */
+export function coerceToS3Key(value: string): string {
+  const normalized = String(value || "").trim();
+  if (!normalized.includes("://")) return normalized;
+
+  try {
+    const parsed = new URL(normalized);
+    // Pathname may start with a leading slash; strip it.
+    const key = parsed.pathname.replace(/^\/+/, "");
+    return key || normalized;
+  } catch {
+    return normalized;
+  }
+}
+
 export function isS3Key(value: string): boolean {
   if (typeof value !== "string") return false;
 
