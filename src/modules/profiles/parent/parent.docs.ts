@@ -204,7 +204,25 @@
  * /profiles/parent/athletes/search:
  *   get:
  *     tags: [Profiles]
- *     summary: Search athletes by name or email
+ *     summary: Search athletes by name or email (parent — "Link Your Athlete" screen)
+ *     description: >
+ *       Used on the **Link Your Athlete** screen. Returns up to 20 athletes
+ *       sorted alphabetically. Pass `q` to filter by display name, full name,
+ *       or email (case-insensitive partial match). Omit `q` to get a default
+ *       alphabetical list.
+ *
+ *       **`status` field values:**
+ *       - `"none"` → no request sent yet → show **Request** button
+ *       - `"requested"` → parent has already sent a request → show **Sent**
+ *       - `"accepted"` → athlete is already linked to this parent → show **Linked**
+ *       - `"rejected"` → previous request was rejected → show **Request** button again
+ *       - `"removed"` → link was removed → show **Request** button again
+ *
+ *       **`isLinkedToAnotherParent`** — `true` means the athlete already has a
+ *       different parent linked. Disable or hide the Request button in this case.
+ *
+ *       **To send a request after the parent taps "Request":**
+ *       `POST /onboarding/parent/link-athlete/request` with `{ athleteId }`
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -212,13 +230,50 @@
  *         name: q
  *         schema:
  *           type: string
+ *         description: Search term — matches display name, full name, or email (partial, case-insensitive). Omit for default alphabetical list.
  *     responses:
  *       200:
- *         description: Success
+ *         description: List of matching athletes with link status
  *         content:
  *           application/json:
  *             schema:
- *               $ref: "#/components/schemas/ApiSuccess"
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     items:
+ *                       type: array
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           id:
+ *                             type: string
+ *                             description: Athlete user ID — pass this as athleteId to the request endpoint
+ *                           email:
+ *                             type: string
+ *                           displayName:
+ *                             type: string
+ *                             nullable: true
+ *                           photo:
+ *                             type: object
+ *                             properties:
+ *                               key:
+ *                                 type: string
+ *                                 nullable: true
+ *                               url:
+ *                                 type: string
+ *                                 nullable: true
+ *                                 description: Pre-signed S3 URL — use directly in <Image> src
+ *                           status:
+ *                             type: string
+ *                             enum: [none, requested, accepted, rejected, removed]
+ *                             description: Link relationship between this parent and athlete
+ *                           isLinkedToAnotherParent:
+ *                             type: boolean
+ *                             description: True if athlete is already fully linked to a different parent — disable the Request button
  */
 
 /**

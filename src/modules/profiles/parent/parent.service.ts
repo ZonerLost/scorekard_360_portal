@@ -131,25 +131,44 @@ export async function searchAthletes(parentId: string, q: string) {
 
   const rows = (await AthleteUserModel.find(filter)
     .select({ email: 1, displayName: 1, athlete: 1 })
+    .sort({ displayName: 1 })
     .limit(20)
     .lean()) as any[];
 
-  // Add request status based on parent's request list
+  // Fetch parent's request list and the parent's own id for linked checks
   const parent = (await ParentUserModel.findById(parentId)
     .select({ parent: 1 })
     .lean()) as any;
   const reqs = parent?.parent?.athleteRequests || [];
 
   const items = await Promise.all(
-    rows.map(async (a) => ({
-      id: asId(a._id),
-      email: a.email,
-      displayName: a.displayName ?? a.athlete?.fullName ?? null,
-      photo: await resolveMediaField(a.athlete?.photoUrl),
-      status:
+    rows.map(async (a) => {
+      const linkedParentId = a.athlete?.linkedParent
+        ? asId(a.athlete.linkedParent)
+        : null;
+
+      // Athlete is linked to THIS parent (accepted), a different parent, or nobody
+      const isLinkedToThisParent = linkedParentId === parentId;
+      const isLinkedToAnotherParent =
+        !!linkedParentId && !isLinkedToThisParent;
+
+      const reqStatus =
         reqs.find((r: any) => asId(r.athleteId) === asId(a._id))?.status ??
-        "none",
-    })),
+        "none";
+
+      // If linked to this parent, always surface as "accepted" regardless of
+      // what the requests array says (handles edge cases from admin overrides).
+      const status = isLinkedToThisParent ? "accepted" : reqStatus;
+
+      return {
+        id: asId(a._id),
+        email: a.email,
+        displayName: a.displayName ?? a.athlete?.fullName ?? null,
+        photo: await resolveMediaField(a.athlete?.photoUrl),
+        status,
+        isLinkedToAnotherParent,
+      };
+    }),
   );
 
   return { items };
