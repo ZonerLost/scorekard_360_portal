@@ -13,6 +13,7 @@ import {
   buildGeoQuery,
 } from "./programs.utils";
 import { resolveMediaUrl } from "../../shared/utils/mediaUrl";
+import { coerceToS3Key } from "../../shared/utils/media";
 import { UserModel } from "../users/user.model";
 import { createNotification } from "../notifications/notifications.service";
 
@@ -87,7 +88,7 @@ function normalizeCoverKey(dto: {
   // Priority: coverKey → heroImageKey → coverImageKey (thumbnailKey is NOT a cover fallback)
   const candidates = [dto.coverKey, dto.heroImageKey, dto.coverImageKey];
   for (const candidate of candidates) {
-    const v = String(candidate ?? "").trim();
+    const v = coerceToS3Key(String(candidate ?? "").trim());
     if (v) return v;
   }
   return null;
@@ -95,13 +96,19 @@ function normalizeCoverKey(dto: {
 
 function normalizeThumbnailKey(dto: {
   thumbnailKey?: string | null;
+  thumbnailUrl?: string | null;
+  profileImageKey?: string | null;
   coverKey?: string | null;
   heroImageKey?: string | null;
   coverImageKey?: string | null;
 }): string | null {
-  // Use an explicit thumbnailKey when provided; otherwise fall back to the cover key.
-  const explicit = String(dto.thumbnailKey ?? "").trim();
-  if (explicit) return explicit;
+  // Accept explicit thumbnail under any of its known aliases.
+  const aliases = [dto.thumbnailKey, dto.thumbnailUrl, dto.profileImageKey];
+  for (const alias of aliases) {
+    const v = coerceToS3Key(String(alias ?? "").trim());
+    if (v) return v;
+  }
+  // Fall back to the cover key so cards always have an image.
   return normalizeCoverKey(dto);
 }
 
@@ -378,8 +385,12 @@ export async function updateProgram(
     program.coverKey = coverKey;
     program.heroImageKey = coverKey;
   }
-  if (dto.thumbnailKey !== undefined) {
-    program.thumbnailKey = String(dto.thumbnailKey ?? "").trim() || null;
+  if (
+    dto.thumbnailKey !== undefined ||
+    dto.thumbnailUrl !== undefined ||
+    dto.profileImageKey !== undefined
+  ) {
+    program.thumbnailKey = normalizeThumbnailKey(dto);
   }
   if (dto.mediaKeys !== undefined) program.mediaKeys = dto.mediaKeys || [];
 

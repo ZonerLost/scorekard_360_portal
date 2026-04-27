@@ -18,6 +18,8 @@ export type CreateProgramDTO = {
   heroImageKey?: string | null;   // alias for coverKey
   coverImageKey?: string | null;  // frontend variant (S3 key)
   thumbnailKey?: string | null;   // frontend variant (S3 key)
+  thumbnailUrl?: string | null;   // alias: full URL accepted, coerced to key
+  profileImageKey?: string | null; // alias: mobile "profile image" field
   supportEmail?: string;
   postalCode?: string;
 
