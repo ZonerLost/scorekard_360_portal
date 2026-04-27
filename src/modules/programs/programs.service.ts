@@ -561,6 +561,20 @@ export async function nearbyPrograms(
   return Promise.all(items.map((item: any) => mapProgramCard(item)));
 }
 
+export async function recordProgramView(programId: string) {
+  const program = await Program.findByIdAndUpdate(
+    programId,
+    { $inc: { profileViews: 1 } },
+    { new: true, select: "_id profileViews" },
+  ).lean();
+
+  if (!program) throw new AppError("Program not found", 404);
+  return {
+    id: String(program._id),
+    profileViews: (program as any).profileViews || 0,
+  };
+}
+
 export async function followProgram(programId: string) {
   const program = await Program.findByIdAndUpdate(
     programId,

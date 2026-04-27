@@ -31,6 +31,8 @@ router.post("/:id/publish", requireAuth, c.publish);
 
 router.post("/:id/unpublish", requireAuth, c.unpublish);
 
+router.post("/:id/view", c.recordView);
+
 router.post("/:id/follow", requireAuth, c.follow);
 
 router.post("/:id/unfollow", requireAuth, c.unfollow);

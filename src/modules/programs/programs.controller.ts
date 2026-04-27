@@ -184,6 +184,20 @@ export async function nearby(req: Request, res: Response, next: NextFunction) {
   }
 }
 
+export async function recordView(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    assertObjectId(req.params.id);
+    const data = await svc.recordProgramView(String(req.params.id));
+    return sendSuccess(res, data);
+  } catch (e) {
+    next(e);
+  }
+}
+
 export async function follow(req: Request, res: Response, next: NextFunction) {
   try {
     assertObjectId(req.params.id);
