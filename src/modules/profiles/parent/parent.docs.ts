@@ -81,17 +81,57 @@
  * /profiles/parent/link-requests:
  *   get:
  *     tags: [Profiles]
- *     summary: List pending athlete link requests
- *     description: Returns athlete-originated link requests with status "requested" that the parent can accept or reject.
+ *     summary: List pending athlete-originated link requests (parent)
+ *     description: >
+ *       **Athlete-initiated flow** — returns all athlete link requests with
+ *       status "requested" waiting for the parent to accept or reject.
+ *
+ *       Response: `{ items: [{ athleteId, displayName, photo, status, createdAt }] }`
+ *
+ *       For the **parent-initiated flow** (parent sends the first invite), use
+ *       `POST /onboarding/parent/link-athlete/request` and the athlete responds
+ *       via `POST /onboarding/athlete/accept-parent`.
  *     security:
  *       - bearerAuth: []
  *     responses:
  *       200:
- *         description: Pending link requests
+ *         description: Pending athlete link requests
  *         content:
  *           application/json:
  *             schema:
- *               $ref: "#/components/schemas/ApiSuccess"
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     items:
+ *                       type: array
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           athleteId:
+ *                             type: string
+ *                           displayName:
+ *                             type: string
+ *                             nullable: true
+ *                           photo:
+ *                             type: object
+ *                             properties:
+ *                               key:
+ *                                 type: string
+ *                                 nullable: true
+ *                               url:
+ *                                 type: string
+ *                                 nullable: true
+ *                           status:
+ *                             type: string
+ *                             example: requested
+ *                           createdAt:
+ *                             type: string
+ *                             format: date-time
+ *                             nullable: true
  */
 
 /**
@@ -99,8 +139,12 @@
  * /profiles/parent/link-requests/{athleteId}/accept:
  *   post:
  *     tags: [Profiles]
- *     summary: Accept an athlete link request
- *     description: Parent accepts a pending athlete link request. Sets athlete.linkedParent and adds athlete to parent.linkedAthletes. Sends notification to athlete.
+ *     summary: Accept an athlete-originated link request (parent)
+ *     description: >
+ *       Parent accepts a pending link request sent by an athlete via
+ *       `POST /profiles/athlete/link-parent/request`.
+ *       Sets `athlete.linkedParent` and adds the athlete to `parent.linkedAthletes`.
+ *       Sends an in-app notification to the athlete.
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -109,6 +153,7 @@
  *         required: true
  *         schema:
  *           type: string
+ *         description: ID of the athlete whose request to accept
  *     responses:
  *       200:
  *         description: Link accepted
@@ -129,7 +174,7 @@
  * /profiles/parent/link-requests/{athleteId}/reject:
  *   post:
  *     tags: [Profiles]
- *     summary: Reject an athlete link request
+ *     summary: Reject an athlete-originated link request (parent)
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -138,6 +183,7 @@
  *         required: true
  *         schema:
  *           type: string
+ *         description: ID of the athlete whose request to reject
  *     responses:
  *       200:
  *         description: Link rejected

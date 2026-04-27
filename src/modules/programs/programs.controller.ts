@@ -336,3 +336,24 @@ export async function declineCoachInvite(req: Request, res: Response, next: Next
     next(e);
   }
 }
+
+export async function listMyCoachPrograms(req: Request, res: Response, next: NextFunction) {
+  try {
+    const user = getAuthenticatedUser(req);
+    const data = await svc.listCoachPrograms(user.id, req.query);
+    return sendSuccess(res, data);
+  } catch (e) {
+    next(e);
+  }
+}
+
+export async function listActiveProgramCoaches(req: Request, res: Response, next: NextFunction) {
+  try {
+    assertObjectId(req.params.id);
+    const user = getAuthenticatedUser(req);
+    const data = await svc.listActiveProgramCoaches(user.id, String(req.params.id));
+    return sendSuccess(res, { items: data.items });
+  } catch (e) {
+    next(e);
+  }
+}

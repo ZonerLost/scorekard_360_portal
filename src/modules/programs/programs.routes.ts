@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { attachUserIfPresent, requireAuth } from "../../middlewares/auth.middleware";
+import { requireRole } from "../../middlewares/rbac.middleware";
 import * as c from "./programs.controller";
 
 const router = Router();
@@ -18,7 +19,8 @@ router.get("/following", requireAuth, c.listFollowing); // user's followed progr
 
 router.get("/", c.search); // GET /programs — alias for /programs/search
 
-// Coach invite routes — static path must come before /:id
+// Coach-scoped routes — static paths must come before /:id
+router.get("/coach/my-programs", requireAuth, requireRole("coach"), c.listMyCoachPrograms);
 router.get("/coaches/invites/me", requireAuth, c.listMyCoachInvites);
 router.post("/coaches/invites/:inviteId/accept", requireAuth, c.acceptCoachInvite);
 router.post("/coaches/invites/:inviteId/decline", requireAuth, c.declineCoachInvite);
@@ -39,8 +41,9 @@ router.post("/:id/follow", requireAuth, c.follow);
 
 router.post("/:id/unfollow", requireAuth, c.unfollow);
 
-// Program-specific coach invite routes (owner actions)
+// Program-specific coach routes (owner actions)
 router.post("/:id/coaches/invite", requireAuth, c.inviteCoach);
 router.get("/:id/coaches/invites", requireAuth, c.listProgramInvites);
+router.get("/:id/coaches", requireAuth, c.listActiveProgramCoaches);
 
 export default router;

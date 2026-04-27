@@ -946,4 +946,173 @@
  *               $ref: "#/components/schemas/ApiError"
  */
 
+/**
+ * @openapi
+ * /programs/coach/my-programs:
+ *   get:
+ *     tags: [Programs]
+ *     summary: List programs where the authenticated coach is head coach (coach only)
+ *     description: >
+ *       Returns all programs where `headCoach.userId` matches the authenticated
+ *       coach. A coach receives this role on a program after accepting a coach
+ *       invite via `POST /programs/coaches/invites/{inviteId}/accept`.
+ *       Requires `role = coach`.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           default: 1
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           default: 10
+ *     responses:
+ *       200:
+ *         description: Paginated list of programs the coach manages
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     page:
+ *                       type: integer
+ *                     limit:
+ *                       type: integer
+ *                     total:
+ *                       type: integer
+ *                     items:
+ *                       type: array
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           id:
+ *                             type: string
+ *                           name:
+ *                             type: string
+ *                           type:
+ *                             type: string
+ *                           sports:
+ *                             type: array
+ *                             items:
+ *                               type: string
+ *                           city:
+ *                             type: string
+ *                           state:
+ *                             type: string
+ *                           status:
+ *                             type: string
+ *                           cover:
+ *                             type: object
+ *                             properties:
+ *                               key:
+ *                                 type: string
+ *                               url:
+ *                                 type: string
+ *                           thumbnail:
+ *                             type: object
+ *                             properties:
+ *                               key:
+ *                                 type: string
+ *                               url:
+ *                                 type: string
+ *       403:
+ *         description: Not a coach role
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
+ */
+
+/**
+ * @openapi
+ * /programs/{id}/coaches:
+ *   get:
+ *     tags: [Programs]
+ *     summary: List active (accepted) coaches for a program (owner only)
+ *     description: >
+ *       Returns all coaches who have accepted an invite for this program.
+ *       Each item includes the coach's profile snapshot and whether they are
+ *       currently set as the program's `headCoach`. Only the program owner
+ *       can call this endpoint.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Program ID
+ *     responses:
+ *       200:
+ *         description: List of active coaches
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     items:
+ *                       type: array
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           inviteId:
+ *                             type: string
+ *                           coachId:
+ *                             type: string
+ *                             nullable: true
+ *                           invitedEmail:
+ *                             type: string
+ *                           isHeadCoach:
+ *                             type: boolean
+ *                             description: Whether this coach is currently set as headCoach on the program
+ *                           acceptedAt:
+ *                             type: string
+ *                             format: date-time
+ *                             nullable: true
+ *                           profile:
+ *                             nullable: true
+ *                             type: object
+ *                             properties:
+ *                               displayName:
+ *                                 type: string
+ *                               email:
+ *                                 type: string
+ *                               avatarUrl:
+ *                                 type: string
+ *                                 nullable: true
+ *                               sports:
+ *                                 type: array
+ *                                 items:
+ *                                   type: string
+ *                               experienceYears:
+ *                                 type: integer
+ *       403:
+ *         description: Not the program owner
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
+ *       404:
+ *         description: Program not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ApiError"
+ */
+
 export {};

@@ -931,3 +931,84 @@ export async function respondToCoachInvite(
 
   return formatInvite(invite);
 }
+
+// ─── Coach: programs assigned to me ──────────────────────────────────────────
+
+export async function listCoachPrograms(coachUserId: string, q: any) {
+  const { page, limit, skip } = parsePaging(q);
+
+  const filter: any = {
+    "headCoach.userId": new mongoose.Types.ObjectId(coachUserId),
+    deletedAt: null,
+  };
+
+  const [docs, total] = await Promise.all([
+    Program.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+    Program.countDocuments(filter),
+  ]);
+
+  const items = await Promise.all(docs.map((d: any) => mapProgramCard(d)));
+  return { page, limit, total, items };
+}
+
+// ─── Owner: active coaches for a program ─────────────────────────────────────
+
+export async function listActiveProgramCoaches(ownerId: string, programId: string) {
+  if (!mongoose.isValidObjectId(programId)) {
+    throw new AppError("Program not found", 404);
+  }
+
+  const program: any = await Program.findById(programId)
+    .select("ownerId headCoach")
+    .lean();
+  if (!program) throw new AppError("Program not found", 404);
+  if (String(program.ownerId) !== String(ownerId)) {
+    throw new AppError("Not allowed", 403);
+  }
+
+  const acceptedInvites = await CoachInvite.find({
+    programId: new mongoose.Types.ObjectId(programId),
+    status: "accepted",
+  })
+    .sort({ updatedAt: -1 })
+    .lean();
+
+  const coachIds = acceptedInvites
+    .filter((inv: any) => inv.coachId)
+    .map((inv: any) => inv.coachId);
+
+  const coachUsers: any[] = coachIds.length
+    ? await UserModel.find({ _id: { $in: coachIds } })
+        .select("email displayName avatarUrl coach")
+        .lean()
+    : [];
+
+  const coachMap = new Map(coachUsers.map((u) => [String(u._id), u]));
+
+  const coaches = await Promise.all(
+    acceptedInvites.map(async (inv: any) => {
+      const user = coachMap.get(String(inv.coachId));
+      const isHead =
+        program.headCoach?.userId &&
+        String(program.headCoach.userId) === String(inv.coachId);
+      return {
+        inviteId: String(inv._id),
+        coachId: inv.coachId ? String(inv.coachId) : null,
+        invitedEmail: inv.invitedEmail,
+        isHeadCoach: !!isHead,
+        acceptedAt: (inv as any).updatedAt ?? null,
+        profile: user
+          ? {
+              displayName: user.displayName ?? user.coach?.fullName ?? null,
+              email: user.email,
+              avatarUrl: user.avatarUrl ?? null,
+              sports: user.coach?.sports ?? [],
+              experienceYears: user.coach?.experienceYears ?? 0,
+            }
+          : null,
+      };
+    }),
+  );
+
+  return { items: coaches };
+}
