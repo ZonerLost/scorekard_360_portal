@@ -110,7 +110,20 @@
  * /onboarding/parent/link-athlete/request:
  *   post:
  *     tags: [Onboarding]
- *     summary: Send parent-athlete link request
+ *     summary: Send a link request to an athlete (parent — "Link Your Athlete" screen)
+ *     description: >
+ *       **Step 3 of parent onboarding.** Parent taps the **Request** button next
+ *       to an athlete found via `GET /profiles/parent/athletes/search`.
+ *
+ *       - Writes a `"requested"` entry into both `parent.athleteRequests` and
+ *         `athlete.parentRequests` so both sides see the pending state.
+ *       - Sends an in-app notification to the athlete.
+ *       - Idempotent — calling again for the same athlete while a request is
+ *         already pending returns success without creating a duplicate.
+ *
+ *       **Athlete responds via:**
+ *       - `POST /onboarding/athlete/accept-parent` — accept
+ *       - `POST /profiles/athlete/linked-parent/reject` — reject
  *     security:
  *       - bearerAuth: []
  *     requestBody:
@@ -123,15 +136,19 @@
  *             properties:
  *               athleteId:
  *                 type: string
+ *                 description: >
+ *                   The `id` field from a `GET /profiles/parent/athletes/search` result.
+ *                   Only send a request to athletes whose `status` is "none", "rejected",
+ *                   or "removed" and `isLinkedToAnotherParent` is false.
  *     responses:
  *       200:
- *         description: Success
+ *         description: Request sent (or already pending — idempotent)
  *         content:
  *           application/json:
  *             schema:
  *               $ref: "#/components/schemas/ApiSuccess"
- *       400:
- *         description: Validation error
+ *       404:
+ *         description: Athlete not found
  *         content:
  *           application/json:
  *             schema:
@@ -416,7 +433,23 @@
  * /onboarding/athlete/accept-parent:
  *   post:
  *     tags: [Onboarding]
- *     summary: Accept parent link request
+ *     summary: Athlete accepts a parent-originated link request
+ *     description: >
+ *       **Athlete responds to a parent's request** (parent initiated via
+ *       `POST /onboarding/parent/link-athlete/request`).
+ *
+ *       On success:
+ *       - `athlete.linkedParent` is set to the parent's ID
+ *       - `parent.linkedAthletes` array gains this athlete
+ *       - Both request entries are marked `"accepted"`
+ *       - Notification sent to parent
+ *
+ *       **To reject instead:** `POST /profiles/athlete/linked-parent/reject`
+ *       with `{ parentId }` in the body.
+ *
+ *       **For the athlete-initiated flow** (athlete sends the first request):
+ *       use `POST /profiles/athlete/link-parent/request` + parent accepts via
+ *       `POST /profiles/parent/link-requests/{athleteId}/accept`.
  *     security:
  *       - bearerAuth: []
  *     requestBody:
@@ -429,15 +462,16 @@
  *             properties:
  *               parentId:
  *                 type: string
+ *                 description: ID of the parent who sent the request
  *     responses:
  *       200:
- *         description: Success
+ *         description: Parent linked successfully
  *         content:
  *           application/json:
  *             schema:
  *               $ref: "#/components/schemas/ApiSuccess"
- *       400:
- *         description: Validation error
+ *       404:
+ *         description: Request not found
  *         content:
  *           application/json:
  *             schema:
